@@ -1,15 +1,21 @@
 blueprint:
   name: "🥶🌡️ [Thermostat] Central boiler target from SmartTRVs - Simplified"
+blueprint:
+  name: Central boiler thermostat controlled by TRVs
   description: >-
-    Controls a central boiler-connected climate thermostat from up to 10
-    selected radiator thermostats (TRVs). TRVs are active whenever their
-    climate state is not off. If all selected TRVs are in the exception list,
-    the central target is the highest active TRV target minus 1°. If standard
-    TRVs are selected, standard boost logic is used only when at least one
-    non-exception TRV is active and has a numeric target.
+    Controls a central boiler-connected climate thermostat from selected
+    radiator thermostats (TRVs). TRVs are active when their climate state is
+    not off. If every selected TRV is in the exception list, the central
+    target is the highest active TRV target minus 1 degree, capped at the
+    maximum target. Otherwise, standard logic uses only active non-exception
+    TRVs: min(max(central measured temperature + boost, highest active
+    non-exception TRV target), maximum target). The automation makes no
+    change if more than 10 TRVs are selected, or if any selected TRV is
+    unknown, unavailable, or active without a numeric target.
   domain: automation
   homeassistant:
-    min_version: "2024.6.0"
+    min_version: "2024.10.0"
+
   input:
     central_thermostat:
       name: Central boiler thermostat
@@ -20,7 +26,7 @@ blueprint:
 
     radiator_trvs:
       name: Radiator thermostats (TRVs)
-      description: Select up to 10 TRVs. The automation skips changes if more than 10 are selected.
+      description: Select up to 10 TRVs.
       default: []
       selector:
         entity:
@@ -31,8 +37,8 @@ blueprint:
     exception_trvs:
       name: Exception TRVs
       description: >-
-        Select the TRVs that use exception behavior when every selected TRV
-        is included in this list.
+        Select exception-enabled TRVs. Exception behavior applies only when
+        every selected TRV is included in this list.
       default: []
       selector:
         entity:
@@ -85,15 +91,12 @@ variables:
 trigger:
   - platform: homeassistant
     event: start
-    id: startup
 
   - platform: state
     entity_id: !input central_thermostat
-    id: central_changed
 
   - platform: state
     entity_id: !input radiator_trvs
-    id: trv_changed
 
 mode: single
 max_exceeded: silent
@@ -103,87 +106,118 @@ action:
       seconds: !input debounce_seconds
 
   - variables:
-      active_targets: >-
-        {% set ns = namespace(values=[]) %}
-        {% for entity_id in selected_trvs %}
-          {% set trv_mode = states(entity_id) %}
-          {% set trv_target = state_attr(entity_id, 'temperature') %}
-          {% if trv_mode not in ['off', 'unknown', 'unavailable']
-                and trv_target is number %}
-            {% set ns.values = ns.values + [trv_target | float] %}
-          {% endif %}
-        {% endfor %}
-        {{ ns.values }}
-
-      standard_active_targets: >-
-        {% set ns = namespace(values=[]) %}
-        {% for entity_id in selected_trvs %}
-          {% set trv_mode = states(entity_id) %}
-          {% set trv_target = state_attr(entity_id, 'temperature') %}
-          {% if entity_id not in exception_trvs
-                and trv_mode not in ['off', 'unknown', 'unavailable']
-                and trv_target is number %}
-            {% set ns.values = ns.values + [trv_target | float] %}
-          {% endif %}
-        {% endfor %}
-        {{ ns.values }}
-
       invalid_trv_present: >-
         {% set ns = namespace(invalid=false) %}
         {% for entity_id in selected_trvs %}
           {% set trv_mode = states(entity_id) %}
           {% set trv_target = state_attr(entity_id, 'temperature') %}
           {% if trv_mode in ['unknown', 'unavailable']
-                or (trv_mode != 'off' and trv_target is not number) %}
+                or (trv_mode != 'off' and not is_number(trv_target)) %}
             {% set ns.invalid = true %}
           {% endif %}
         {% endfor %}
         {{ ns.invalid }}
 
+      active_trv_count: >-
+        {% set ns = namespace(count=0) %}
+        {% for entity_id in selected_trvs %}
+          {% if states(entity_id) != 'off' %}
+            {% set ns.count = ns.count + 1 %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.count }}
+
       all_selected_are_exceptions: >-
-        {{ selected_trvs | reject('in', exception_trvs) | list | count == 0 }}
+        {% set ns = namespace(all=true) %}
+        {% for entity_id in selected_trvs %}
+          {% if entity_id not in exception_trvs %}
+            {% set ns.all = false %}
+          {% endif %}
+        {% endfor %}
+        {{ (selected_trvs | count > 0) and ns.all }}
 
-      central_current_temp: >-
-        {{ state_attr(central_entity, 'current_temperature') }}
+      standard_active_count: >-
+        {% set ns = namespace(count=0) %}
+        {% for entity_id in selected_trvs %}
+          {% set trv_mode = states(entity_id) %}
+          {% set trv_target = state_attr(entity_id, 'temperature') %}
+          {% if entity_id not in exception_trvs
+                and trv_mode != 'off'
+                and trv_mode not in ['unknown', 'unavailable']
+                and is_number(trv_target) %}
+            {% set ns.count = ns.count + 1 %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.count }}
 
-  # Fail safe: do not change the central thermostat if the selection is too
-  # large or any selected TRV has an invalid state/active target.
+      standard_highest_target: >-
+        {% set ns = namespace(highest=none) %}
+        {% for entity_id in selected_trvs %}
+          {% set trv_mode = states(entity_id) %}
+          {% set trv_target = state_attr(entity_id, 'temperature') %}
+          {% if entity_id not in exception_trvs
+                and trv_mode != 'off'
+                and trv_mode not in ['unknown', 'unavailable']
+                and is_number(trv_target) %}
+            {% set target = trv_target | float %}
+            {% if ns.highest is none or target > ns.highest %}
+              {% set ns.highest = target %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.highest if ns.highest is not none else 0 }}
+
+      exception_highest_target: >-
+        {% set ns = namespace(highest=none) %}
+        {% for entity_id in selected_trvs %}
+          {% set trv_mode = states(entity_id) %}
+          {% set trv_target = state_attr(entity_id, 'temperature') %}
+          {% if trv_mode != 'off'
+                and trv_mode not in ['unknown', 'unavailable']
+                and is_number(trv_target) %}
+            {% set target = trv_target | float %}
+            {% if ns.highest is none or target > ns.highest %}
+              {% set ns.highest = target %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.highest if ns.highest is not none else 0 }}
+
+  # Fail safe: do not change the central thermostat if the selection is
+  # too large or any selected TRV is invalid.
   - condition: template
     value_template: >-
-      {{ selected_trvs | count <= 10 and not (invalid_trv_present | bool) }}
+      {{ selected_trvs | count <= 10
+         and not (invalid_trv_present | bool) }}
 
   - choose:
-      # No active selected TRVs: turn the central thermostat off, if needed.
+      # No active selected TRVs: turn the central thermostat off.
       - conditions:
           - condition: template
-            value_template: "{{ active_targets | count == 0 }}"
+            value_template: "{{ active_trv_count | int == 0 }}"
         sequence:
           - if:
               - condition: template
                 value_template: "{{ states(central_entity) != 'off' }}"
             then:
-              - action: climate.set_hvac_mode
+              - service: climate.set_hvac_mode
                 target:
                   entity_id: "{{ central_entity }}"
                 data:
                   hvac_mode: "off"
 
-      # Exception behavior applies only when every selected TRV is an exception.
+      # Exception behavior only when every selected TRV is an exception.
       - conditions:
           - condition: template
             value_template: >-
-              {{ all_selected_are_exceptions | bool
-                 and active_targets | count > 0 }}
+              {{ (all_selected_are_exceptions | bool)
+                 and (active_trv_count | int > 0) }}
         sequence:
-          - variables:
-              exception_target: >-
-                {{ [((active_targets | max) - 1), max_target] | min }}
-
           - if:
               - condition: template
                 value_template: "{{ states(central_entity) != 'heat' }}"
             then:
-              - action: climate.set_hvac_mode
+              - service: climate.set_hvac_mode
                 target:
                   entity_id: "{{ central_entity }}"
                 data:
@@ -192,41 +226,34 @@ action:
           - if:
               - condition: template
                 value_template: >-
-                  {% set existing = state_attr(central_entity, 'temperature') %}
-                  {{ existing is not number
-                     or ((existing | float - exception_target | float) | abs > 0.01) }}
+                  {% set desired =
+                    [exception_highest_target | float - 1, max_target | float] | min %}
+                  {% set current = state_attr(central_entity, 'temperature') %}
+                  {{ not is_number(current)
+                     or ((current | float - desired) | abs > 0.01) }}
             then:
-              - action: climate.set_temperature
+              - service: climate.set_temperature
                 target:
                   entity_id: "{{ central_entity }}"
                 data:
-                  temperature: "{{ exception_target }}"
+                  temperature: >-
+                    {{ [exception_highest_target | float - 1,
+                        max_target | float] | min }}
 
-      # Standard logic runs only if at least one non-exception TRV is active
-      # and has a numeric target. The highest active target is taken across
-      # all selected TRVs.
+      # Standard behavior. Exception TRVs are deliberately excluded from
+      # standard_highest_target, so their target cannot directly set the
+      # central target in a mixed selection.
       - conditions:
           - condition: template
             value_template: >-
-              {{ standard_active_targets | count > 0
-                 and active_targets | count > 0
-                 and central_current_temp is number }}
+              {{ standard_active_count | int > 0
+                 and is_number(state_attr(central_entity, 'current_temperature')) }}
         sequence:
-          - variables:
-              standard_target: >-
-                {{ [
-                     [
-                       (central_current_temp | float + boost_amount | float),
-                       (active_targets | max)
-                     ] | max,
-                     max_target | float
-                   ] | min }}
-
           - if:
               - condition: template
                 value_template: "{{ states(central_entity) != 'heat' }}"
             then:
-              - action: climate.set_hvac_mode
+              - service: climate.set_hvac_mode
                 target:
                   entity_id: "{{ central_entity }}"
                 data:
@@ -235,13 +262,21 @@ action:
           - if:
               - condition: template
                 value_template: >-
-                  {% set existing = state_attr(central_entity, 'temperature') %}
-                  {{ existing is not number
-                     or ((existing | float - standard_target | float) | abs > 0.01) }}
+                  {% set desired =
+                    [[state_attr(central_entity, 'current_temperature') | float
+                        + boost_amount | float,
+                      standard_highest_target | float] | max,
+                     max_target | float] | min %}
+                  {% set current = state_attr(central_entity, 'temperature') %}
+                  {{ not is_number(current)
+                     or ((current | float - desired) | abs > 0.01) }}
             then:
-              - action: climate.set_temperature
+              - service: climate.set_temperature
                 target:
                   entity_id: "{{ central_entity }}"
                 data:
-                  temperature: "{{ standard_target }}"
-
+                  temperature: >-
+                    {{ [[state_attr(central_entity, 'current_temperature') | float
+                         + boost_amount | float,
+                        standard_highest_target | float] | max,
+                       max_target | float] | min }}
