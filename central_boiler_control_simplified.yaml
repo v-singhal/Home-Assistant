@@ -5,12 +5,12 @@ blueprint:
     selected TRVs. If any active standard TRV exists, the central target is
     min(max(central measured temperature + boost, highest active standard
     TRV target), maximum target). Exception TRVs are excluded from that
-    calculation. If no standard TRV is active but one or more exception TRVs
-    are active, the central target is the highest active exception TRV target
-    minus 1 degree, capped at the maximum. If no selected TRV is active, the
-    central thermostat is turned off. No change is made if more than 10 TRVs
-    are selected or any selected TRV is unknown, unavailable, or active
-    without a numeric target.
+    calculation. If no standard TRV is active but at least one exception TRV
+    is active, the central target is the highest active exception TRV target
+    minus the configurable setback, capped at the maximum target. If no
+    selected TRV is active, the central thermostat is turned off. No change
+    is made if more than 10 TRVs are selected or any selected TRV is unknown,
+    unavailable, or active without a numeric target.
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
@@ -37,13 +37,26 @@ blueprint:
       name: Exception TRVs
       description: >-
         Select exception TRVs here and also in Radiator thermostats (TRVs).
-        They use the target-minus-1 rule only when no standard TRV is active.
+        Their target-minus-setback rule applies only when no standard TRV
+        is active.
       default: []
       selector:
         entity:
           multiple: true
           filter:
             - domain: climate
+
+    exception_setback:
+      name: Exception TRV setback
+      description: Degrees to subtract from the highest active exception TRV target.
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 10
+          step: 0.1
+          unit_of_measurement: "°"
+          mode: box
 
     boost:
       name: Boost
@@ -83,6 +96,7 @@ variables:
   central_entity: !input central_thermostat
   selected_trvs: !input radiator_trvs
   exception_trvs: !input exception_trvs
+  exception_setback: !input exception_setback
   boost_amount: !input boost
   max_target: !input maximum_target
 
@@ -179,15 +193,15 @@ actions:
         {% endfor %}
         {{ ns.highest if ns.highest is not none else 0 }}
 
-  # Fail safe: skip everything if too many TRVs are selected or any selected
-  # TRV has an invalid state/target.
+  # Skip all actions if more than 10 TRVs are selected or any selected TRV
+  # has an invalid state or active target.
   - condition: template
     value_template: >-
       {{ selected_trvs | count <= 10
          and not (invalid_trv_present | bool) }}
 
   - choose:
-      # No selected TRVs are active: turn the central thermostat off.
+      # Turn the central thermostat off only when no selected TRV is active.
       - conditions:
           - condition: template
             value_template: "{{ active_trv_count | int == 0 }}"
@@ -198,7 +212,7 @@ actions:
             then:
               - action: climate.set_hvac_mode
                 target:
-                  entity_id: "{{ central_entity }}"
+                  entity_id: !input central_thermostat
                 data:
                   hvac_mode: "off"
 
@@ -212,12 +226,14 @@ actions:
         sequence:
           - variables:
               standard_target: >-
-                {{ [[
-                     (state_attr(central_entity, 'current_temperature') | float)
-                       + (boost_amount | float),
-                     highest_standard_target | float
-                   ] | max,
-                   max_target | float] | min }}
+                {{ [
+                     [
+                       (state_attr(central_entity, 'current_temperature') | float)
+                         + (boost_amount | float),
+                       highest_standard_target | float
+                     ] | max,
+                     max_target | float
+                   ] | min }}
 
           - if:
               - condition: template
@@ -225,7 +241,7 @@ actions:
             then:
               - action: climate.set_hvac_mode
                 target:
-                  entity_id: "{{ central_entity }}"
+                  entity_id: !input central_thermostat
                 data:
                   hvac_mode: "heat"
 
@@ -238,12 +254,12 @@ actions:
             then:
               - action: climate.set_temperature
                 target:
-                  entity_id: "{{ central_entity }}"
+                  entity_id: !input central_thermostat
                 data:
                   temperature: "{{ standard_target }}"
 
-      # No active standard TRV, but at least one active exception TRV:
-      # use the highest active exception target minus 1 degree.
+      # Use exception logic when exception TRVs are active and no standard
+      # TRV is active, even if standard TRVs are selected but currently off.
       - conditions:
           - condition: template
             value_template: >-
@@ -252,8 +268,10 @@ actions:
         sequence:
           - variables:
               exception_target: >-
-                {{ [highest_exception_target | float - 1,
-                    max_target | float] | min }}
+                {{ [
+                     highest_exception_target | float - exception_setback | float,
+                     max_target | float
+                   ] | min }}
 
           - if:
               - condition: template
@@ -261,7 +279,7 @@ actions:
             then:
               - action: climate.set_hvac_mode
                 target:
-                  entity_id: "{{ central_entity }}"
+                  entity_id: !input central_thermostat
                 data:
                   hvac_mode: "heat"
 
@@ -274,6 +292,6 @@ actions:
             then:
               - action: climate.set_temperature
                 target:
-                  entity_id: "{{ central_entity }}"
+                  entity_id: !input central_thermostat
                 data:
                   temperature: "{{ exception_target }}"
