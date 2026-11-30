@@ -145,7 +145,7 @@ actions:
         {% set ns = namespace(value=0) %}
         {% for entity_id in trvs %}
           {% if entity_id in exception_trvs %}
-            {% set ns.value = ns.value + 1 %}
+            {% set ns.value = ns.value - 1 %}
           {% endif %}
         {% endfor %}
         {{ ns.value }}
