@@ -1,5 +1,5 @@
 blueprint:
-  name: "🥶🌡️ Occupancy-aware thermostat — manual start"
+  name: "🥶🌡️ [Thermostat] Occupancy-aware/Maunal Control thermostat"
   description: >
     Does not turn the thermostat on when occupancy is detected. A thermostat
     that is turned on manually is given the configured occupied target.
