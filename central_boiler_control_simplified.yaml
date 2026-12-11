@@ -1,15 +1,16 @@
 blueprint:
   name: "🥶🌡️ [Thermostat] Central boiler target from SmartTRVs - Simplified"
   description: >-
-    Controls a central boiler-connected climate thermostat from up to 10
-    selected TRVs. If any active standard TRV exists, the central target is
-    min(max(central measured temperature + boost, highest active standard
-    TRV target), maximum target). Exception TRVs are excluded from that
-    calculation. If no standard TRV is active but at least one exception TRV
-    is active, the central target is the highest active exception TRV target
-    minus the configurable setback, capped at the maximum target. If no
-    selected TRV is active, the central thermostat is turned off. No change
-    is made if more than 10 TRVs are selected or any selected TRV is unknown,
+    Controls a central boiler-connected climate thermostat using up to 10
+    selected radiator thermostats (TRVs). If any active standard TRV exists,
+    the central target is min(max(central measured temperature + boost,
+    highest active standard TRV target), maximum target). Exception TRVs are
+    excluded from that calculation. If no standard TRV is active but one or
+    more exception TRVs are active, the central target is the highest active
+    exception TRV target minus the configurable setback, capped at the maximum
+    target. Both calculated targets are rounded to the nearest 0.5°C. If no
+    selected TRV is active, the central thermostat is turned off. No change is
+    made if more than 10 TRVs are selected or any selected TRV is unknown,
     unavailable, or active without a numeric target.
   domain: automation
   homeassistant:
@@ -37,8 +38,8 @@ blueprint:
       name: Exception TRVs
       description: >-
         Select exception TRVs here and also in Radiator thermostats (TRVs).
-        Their target-minus-setback rule applies only when no standard TRV
-        is active.
+        Their target-minus-setback rule applies only when no standard TRV is
+        active.
       default: []
       selector:
         entity:
@@ -55,7 +56,7 @@ blueprint:
           min: 0
           max: 10
           step: 0.1
-          unit_of_measurement: "°"
+          unit_of_measurement: "°C"
           mode: box
 
     boost:
@@ -67,7 +68,7 @@ blueprint:
           min: 0
           max: 10
           step: 0.1
-          unit_of_measurement: "°"
+          unit_of_measurement: "°C"
           mode: box
 
     maximum_target:
@@ -77,8 +78,8 @@ blueprint:
         number:
           min: 5
           max: 35
-          step: 0.1
-          unit_of_measurement: "°"
+          step: 0.5
+          unit_of_measurement: "°C"
           mode: box
 
     debounce_seconds:
@@ -193,8 +194,8 @@ actions:
         {% endfor %}
         {{ ns.highest if ns.highest is not none else 0 }}
 
-  # Skip all actions if more than 10 TRVs are selected or any selected TRV
-  # has an invalid state or active target.
+  # Fail safe: skip all actions if too many TRVs are selected or any selected
+  # TRV has an invalid state or active target.
   - condition: template
     value_template: >-
       {{ selected_trvs | count <= 10
@@ -226,14 +227,15 @@ actions:
         sequence:
           - variables:
               standard_target: >-
-                {{ [
-                     [
-                       (state_attr(central_entity, 'current_temperature') | float)
-                         + (boost_amount | float),
-                       highest_standard_target | float
-                     ] | max,
-                     max_target | float
-                   ] | min }}
+                {% set raw_target = [
+                  [
+                    (state_attr(central_entity, 'current_temperature') | float)
+                      + (boost_amount | float),
+                    highest_standard_target | float
+                  ] | max,
+                  max_target | float
+                ] | min %}
+                {{ raw_target | round(1, 'half') }}
 
           - if:
               - condition: template
@@ -258,8 +260,8 @@ actions:
                 data:
                   temperature: "{{ standard_target }}"
 
-      # Use exception logic when exception TRVs are active and no standard
-      # TRV is active, even if standard TRVs are selected but currently off.
+      # No active standard TRV, but one or more exception TRVs are active:
+      # use the highest exception target minus the configurable setback.
       - conditions:
           - condition: template
             value_template: >-
@@ -268,10 +270,11 @@ actions:
         sequence:
           - variables:
               exception_target: >-
-                {{ [
-                     highest_exception_target | float - exception_setback | float,
-                     max_target | float
-                   ] | min }}
+                {% set raw_target = [
+                  highest_exception_target | float - exception_setback | float,
+                  max_target | float
+                ] | min %}
+                {{ raw_target | round(1, 'half') }}
 
           - if:
               - condition: template
