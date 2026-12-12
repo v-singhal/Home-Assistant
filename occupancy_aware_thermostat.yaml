@@ -1,19 +1,19 @@
 blueprint:
   name: "🥶🌡️ [Thermostat] Occupancy-aware/Maunal Control thermostat"
   description: >
-    Does not turn the thermostat on when occupancy is detected. A thermostat
-    that is turned on manually is given the configured occupied target.
-    Occupancy clearing turns it off after the configured delay. Without an
-    external room sensor, the thermostat's offset-adjusted temperature is used
-    to determine when the target is reached. With an external room sensor, the
-    thermostat setpoint increases in 0.5°C steps as its own temperature catches
-    up.
+    Occupancy never turns the thermostat on. Turn it on manually and the
+    automation captures the thermostat's current setpoint. If an external room
+    temperature sensor is selected, the automation raises the thermostat
+    setpoint in 0.5°C steps as the offset-adjusted thermostat reading catches
+    up, and stops heating when the external sensor reaches the captured target.
+    Without an external sensor, the thermostat controls its own heating cycle.
+    When occupancy clears after being present, the thermostat turns off after
+    the configured delay.
   domain: automation
 
   input:
     occupancy_sensor:
       name: Occupancy or presence sensor
-      description: Binary sensor with the occupancy or presence device class.
       selector:
         entity:
           filter:
@@ -30,10 +30,9 @@ blueprint:
             domain: climate
 
     room_temperature_sensor:
-      name: Room temperature sensor (optional)
+      name: External room temperature sensor (optional)
       description: >
-        If selected, this sensor determines when the room target is reached.
-        It must have the temperature device class.
+        Leave blank to let the thermostat use its own temperature reading.
       default: ""
       selector:
         entity:
@@ -42,29 +41,17 @@ blueprint:
             device_class: temperature
 
     turn_off_delay:
-      name: Delay before turning heating off after occupancy clears
+      name: Delay after occupancy clears
       default:
         minutes: 5
       selector:
         duration: {}
 
-    occupied_temperature:
-      name: Occupied target temperature
-      description: Target in °C. Use 0.5°C increments.
-      default: 20
-      selector:
-        number:
-          min: 5
-          max: 25
-          step: 0.5
-          unit_of_measurement: "°C"
-          mode: box
-
     thermostat_temperature_offset:
       name: Thermostat temperature offset
       description: >
-        Added to the thermostat's measured temperature before comparisons.
-        For example, 22°C with an offset of -1°C is treated as 21°C.
+        Added to the thermostat's current temperature in °C before deciding
+        whether to raise its setpoint.
       default: 0
       selector:
         number:
@@ -74,20 +61,8 @@ blueprint:
           unit_of_measurement: "°C"
           mode: box
 
-    occupied_hvac_mode:
-      name: HVAC mode when manually turned on
-      default: heat
-      selector:
-        select:
-          options:
-            - heat
-            - heat_cool
-          multiple: false
-          custom_value: false
-
     completion_helper:
       name: Completion boolean helper (optional)
-      description: Turned on after setup, setpoint changes, and HVAC-off actions.
       default: ""
       selector:
         entity:
@@ -95,22 +70,18 @@ blueprint:
             domain: input_boolean
 
     heating_start_actions:
-      name: Actions when heating starts
+      name: Actions when the thermostat is manually turned on
       default: []
       selector:
         action: {}
 
     heating_stop_actions:
-      name: Actions when heating stops
+      name: Actions when heating is stopped
       default: []
       selector:
         action: {}
 
 trigger:
-  - platform: state
-    entity_id: !input occupancy_sensor
-    id: occupancy_changed
-
   - platform: state
     entity_id: !input thermostat
     id: thermostat_changed
@@ -123,268 +94,130 @@ variables:
   occupancy_entity: !input occupancy_sensor
   thermostat_entity: !input thermostat
   room_sensor_entity: !input room_temperature_sensor
-  occupied_target_input: !input occupied_temperature
   offset_c: !input thermostat_temperature_offset
-  occupied_mode: !input occupied_hvac_mode
   completion_entity: !input completion_helper
   start_actions: !input heating_start_actions
   stop_actions: !input heating_stop_actions
 
-  # Handle an off-to-on thermostat change. This automation never turns
-  # an off thermostat on in response to occupancy.
-  manual_on_pending: >-
-    {{
-      trigger.id == 'thermostat_changed'
-      and trigger.from_state is not none
-      and trigger.from_state.state == 'off'
-      and states(thermostat_entity) not in ['off', 'unknown', 'unavailable']
-    }}
-
-mode: restart
+mode: single
 max_exceeded: silent
 
 action:
+  # Capture the target the user selected. For heat_cool thermostats, use
+  # the lower target as the room target.
+  - variables:
+      manual_target_raw: >-
+        {% if trigger.id == 'thermostat_changed'
+              and trigger.to_state is not none
+              and trigger.to_state.state == 'heat_cool' %}
+          {{ trigger.to_state.attributes.get('target_temp_low') }}
+        {% elif trigger.id == 'thermostat_changed'
+                and trigger.to_state is not none %}
+          {{ trigger.to_state.attributes.get('temperature') }}
+        {% elif states(thermostat_entity) == 'heat_cool' %}
+          {{ state_attr(thermostat_entity, 'target_temp_low') }}
+        {% else %}
+          {{ state_attr(thermostat_entity, 'temperature') }}
+        {% endif %}
+
+  - variables:
+      thermostat_unit: >-
+        {{ state_attr(thermostat_entity, 'temperature_unit') or '°C' }}
+      thermostat_is_fahrenheit: >-
+        {{ state_attr(thermostat_entity, 'temperature_unit') in ['°F', 'F'] }}
+
+  - variables:
+      manual_target_c: >-
+        {% set v = manual_target_raw | float(none) %}
+        {% if v is none %}
+          {{ none }}
+        {% elif thermostat_is_fahrenheit %}
+          {{ (v - 32) * 5 / 9 }}
+        {% else %}
+          {{ v }}
+        {% endif %}
+
+      presence_was_on: "{{ is_state(occupancy_entity, 'on') }}"
+
+      manual_off_to_on: >-
+        {{
+          trigger.id == 'thermostat_changed'
+          and trigger.from_state is not none
+          and trigger.from_state.state == 'off'
+          and trigger.to_state is not none
+          and trigger.to_state.state not in ['off', 'unknown', 'unavailable']
+        }}
+
+  # Do not set the thermostat's mode or setpoint here. The user has already
+  # turned it on and selected the target.
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ manual_off_to_on }}"
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ completion_entity != '' }}"
+                sequence:
+                  - service: input_boolean.turn_on
+                    target:
+                      entity_id: "{{ completion_entity }}"
+
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ start_actions | length > 0 }}"
+                sequence: !input heating_start_actions
+
+  # A Home Assistant restart only resumes control if the thermostat is
+  # already on. This never turns it on.
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: >-
+              {{
+                trigger.id == 'home_assistant_started'
+                and states(thermostat_entity) not in ['off', 'unknown', 'unavailable']
+              }}
+        sequence: []
+
   - repeat:
       sequence:
-        # Read the thermostat's unit, current temperature, and maximum.
-        - variables:
-            thermostat_unit: >-
-              {{ state_attr(thermostat_entity, 'temperature_unit') or '°C' }}
-            thermostat_is_fahrenheit: >-
-              {{ state_attr(thermostat_entity, 'temperature_unit') in ['°F', 'F'] }}
-            thermostat_current_raw: >-
-              {{ state_attr(thermostat_entity, 'current_temperature') }}
-            thermostat_max_raw: >-
-              {{ state_attr(thermostat_entity, 'max_temp') }}
+        - if:
+            - condition: template
+              value_template: >-
+                {{ states(thermostat_entity) in ['off', 'unknown', 'unavailable'] }}
+          then:
+            - stop: "Thermostat is off or unavailable."
 
-        # Convert the thermostat reading to °C and apply its offset.
-        - variables:
-            thermostat_current_c: >-
-              {% set v = thermostat_current_raw | float(none) %}
-              {% if v is none %}
-                {{ none }}
-              {% elif thermostat_is_fahrenheit %}
-                {{ ((v + (offset_c | float(0) * 9 / 5) - 32) * 5 / 9) }}
-              {% else %}
-                {{ v + (offset_c | float(0)) }}
-              {% endif %}
+        - if:
+            - condition: state
+              entity_id: !input occupancy_sensor
+              state: "on"
+          then:
+            - variables:
+                presence_was_on: true
 
-            thermostat_ceiling_c: >-
-              {% if thermostat_max_raw is none %}
-                25
-              {% else %}
-                {% set m = thermostat_max_raw | float(25) %}
-                {% set max_c = ((m - 32) * 5 / 9) if thermostat_is_fahrenheit else m %}
-                {{ [25, max_c] | min }}
-              {% endif %}
+        # Only shut off after occupancy has actually been observed and then
+        # cleared. If occupancy returns during the delay, do not shut off.
+        - if:
+            - condition: template
+              value_template: >-
+                {{ presence_was_on and not is_state(occupancy_entity, 'on') }}
+          then:
+            - wait_template: "{{ is_state(occupancy_entity, 'on') }}"
+              timeout: !input turn_off_delay
+              continue_on_timeout: true
 
-            room_temperature_raw: >-
-              {% if room_sensor_entity != '' %}
-                {{ states(room_sensor_entity) }}
-              {% else %}
-                {{ none }}
-              {% endif %}
-
-            room_temperature_unit: >-
-              {% if room_sensor_entity != '' %}
-                {{ state_attr(room_sensor_entity, 'unit_of_measurement') or '°C' }}
-              {% else %}
-                °C
-              {% endif %}
-
-        # Use the external room sensor if configured; otherwise use the
-        # thermostat's offset-adjusted temperature.
-        - variables:
-            room_temperature_c: >-
-              {% if room_sensor_entity == '' %}
-                {{ thermostat_current_c }}
-              {% else %}
-                {% set v = room_temperature_raw | float(none) %}
-                {% if v is none %}
-                  {{ none }}
-                {% elif room_temperature_unit in ['°F', 'F'] %}
-                  {{ (v - 32) * 5 / 9 }}
-                {% else %}
-                  {{ v }}
-                {% endif %}
-              {% endif %}
-
-            target_c: >-
-              {{ [occupied_target_input | float(20), thermostat_ceiling_c] | min }}
-
-            setpoint_limit_c: >-
-              {% if occupied_mode == 'heat_cool' %}
-                {{ [thermostat_ceiling_c - 0.5, 0] | max }}
-              {% else %}
-                {{ thermostat_ceiling_c }}
-              {% endif %}
-
-            current_setpoint_raw: >-
-              {% if occupied_mode == 'heat_cool' %}
-                {{ state_attr(thermostat_entity, 'target_temp_low') }}
-              {% else %}
-                {{ state_attr(thermostat_entity, 'temperature') }}
-              {% endif %}
-
-        - variables:
-            current_setpoint_c: >-
-              {% set v = current_setpoint_raw | float(none) %}
-              {% if v is none %}
-                {{ target_c }}
-              {% elif thermostat_is_fahrenheit %}
-                {{ (v - 32) * 5 / 9 }}
-              {% else %}
-                {{ v }}
-              {% endif %}
-
-            start_setpoint_c: >-
-              {% if occupied_mode == 'heat_cool' %}
-                {{ [target_c, setpoint_limit_c] | min }}
-              {% else %}
-                {{ target_c }}
-              {% endif %}
-
-        - variables:
-            target_native: >-
-              {% if thermostat_is_fahrenheit %}
-                {{ (start_setpoint_c * 9 / 5 + 32) | round(1) }}
-              {% else %}
-                {{ start_setpoint_c | round(1) }}
-              {% endif %}
-
-            ceiling_native: >-
-              {% if thermostat_is_fahrenheit %}
-                {{ (thermostat_ceiling_c * 9 / 5 + 32) | round(1) }}
-              {% else %}
-                {{ thermostat_ceiling_c | round(1) }}
-              {% endif %}
-
-            next_setpoint_c: >-
-              {{ [current_setpoint_c + 0.5, setpoint_limit_c] | min }}
-
-        - variables:
-            next_setpoint_native: >-
-              {% if thermostat_is_fahrenheit %}
-                {{ (next_setpoint_c * 9 / 5 + 32) | round(1) }}
-              {% else %}
-                {{ next_setpoint_c | round(1) }}
-              {% endif %}
-
-        # A manual off-to-on change applies the configured mode and target.
-        # No occupancy branch here turns the thermostat on.
-        - choose:
-            - conditions:
+            - if:
                 - condition: template
                   value_template: >-
                     {{
-                      manual_on_pending
+                      not is_state(occupancy_entity, 'on')
                       and states(thermostat_entity) not in ['off', 'unknown', 'unavailable']
                     }}
-              sequence:
-                - service: climate.set_hvac_mode
-                  target:
-                    entity_id: "{{ thermostat_entity }}"
-                  data:
-                    hvac_mode: "{{ occupied_mode }}"
-
-                - choose:
-                    - conditions:
-                        - condition: template
-                          value_template: "{{ occupied_mode == 'heat_cool' }}"
-                      sequence:
-                        - service: climate.set_temperature
-                          target:
-                            entity_id: "{{ thermostat_entity }}"
-                          data:
-                            hvac_mode: heat_cool
-                            target_temp_low: "{{ target_native }}"
-                            target_temp_high: "{{ ceiling_native }}"
-                  default:
-                    - service: climate.set_temperature
-                      target:
-                        entity_id: "{{ thermostat_entity }}"
-                      data:
-                        hvac_mode: heat
-                        temperature: "{{ target_native }}"
-
-                - choose:
-                    - conditions:
-                        - condition: template
-                          value_template: "{{ completion_entity != '' }}"
-                      sequence:
-                        - service: input_boolean.turn_on
-                          target:
-                            entity_id: "{{ completion_entity }}"
-
-                - choose:
-                    - conditions:
-                        - condition: template
-                          value_template: "{{ start_actions | length > 0 }}"
-                      sequence: !input heating_start_actions
-
-                - variables:
-                    manual_on_pending: false
-
-        # Occupancy clearing turns the thermostat off after the configured
-        # delay. If occupancy returns during the delay, leave it on.
-        - choose:
-            - conditions:
-                - condition: template
-                  value_template: >-
-                    {{
-                      trigger.id == 'occupancy_changed'
-                      and trigger.from_state is not none
-                      and trigger.from_state.state == 'on'
-                      and not is_state(occupancy_entity, 'on')
-                    }}
-              sequence:
-                - wait_template: "{{ is_state(occupancy_entity, 'on') }}"
-                  timeout: !input turn_off_delay
-                  continue_on_timeout: true
-
-                - choose:
-                    - conditions:
-                        - condition: template
-                          value_template: >-
-                            {{
-                              not is_state(occupancy_entity, 'on')
-                              and states(thermostat_entity) not in ['off', 'unknown', 'unavailable']
-                            }}
-                      sequence:
-                        - service: climate.set_hvac_mode
-                          target:
-                            entity_id: "{{ thermostat_entity }}"
-                          data:
-                            hvac_mode: "off"
-
-                        - choose:
-                            - conditions:
-                                - condition: template
-                                  value_template: "{{ completion_entity != '' }}"
-                              sequence:
-                                - service: input_boolean.turn_on
-                                  target:
-                                    entity_id: "{{ completion_entity }}"
-
-                        - choose:
-                            - conditions:
-                                - condition: template
-                                  value_template: "{{ stop_actions | length > 0 }}"
-                              sequence: !input heating_stop_actions
-
-        # If the selected room-temperature reading reaches the target,
-        # switch the HVAC mode off. With no external sensor, this uses the
-        # offset-adjusted thermostat reading.
-        - choose:
-            - conditions:
-                - condition: template
-                  value_template: >-
-                    {{
-                      states(thermostat_entity) not in ['off', 'unknown', 'unavailable']
-                      and room_temperature_c is not none
-                      and (room_temperature_c | float) >= (target_c | float)
-                    }}
-              sequence:
+              then:
                 - service: climate.set_hvac_mode
                   target:
                     entity_id: "{{ thermostat_entity }}"
@@ -406,64 +239,207 @@ action:
                           value_template: "{{ stop_actions | length > 0 }}"
                       sequence: !input heating_stop_actions
 
-        # With an external room sensor, raise the thermostat setpoint by
-        # 0.5°C when the thermostat's offset-adjusted reading catches up.
-        - choose:
-            - conditions:
-                - condition: template
-                  value_template: >-
-                    {{
-                      room_sensor_entity != ''
-                      and states(thermostat_entity) not in ['off', 'unknown', 'unavailable']
-                      and room_temperature_c is not none
-                      and (room_temperature_c | float) < (target_c | float)
-                      and thermostat_current_c is not none
-                      and (thermostat_current_c | float) >= ((current_setpoint_c | float) - 0.25)
-                      and (current_setpoint_c | float) < (setpoint_limit_c | float)
-                    }}
-              sequence:
-                - choose:
-                    - conditions:
-                        - condition: template
-                          value_template: "{{ occupied_mode == 'heat_cool' }}"
-                      sequence:
-                        - service: climate.set_temperature
-                          target:
-                            entity_id: "{{ thermostat_entity }}"
-                          data:
-                            hvac_mode: heat_cool
-                            target_temp_low: "{{ next_setpoint_native }}"
-                            target_temp_high: "{{ ceiling_native }}"
-                  default:
+                - stop: "Occupancy cleared."
+
+        - variables:
+            thermostat_current_raw: >-
+              {{ state_attr(thermostat_entity, 'current_temperature') }}
+            thermostat_max_raw: >-
+              {{ state_attr(thermostat_entity, 'max_temp') }}
+            thermostat_state_now: "{{ states(thermostat_entity) }}"
+            room_temperature_raw: >-
+              {% if room_sensor_entity != '' %}
+                {{ states(room_sensor_entity) }}
+              {% else %}
+                {{ none }}
+              {% endif %}
+            room_temperature_unit: >-
+              {% if room_sensor_entity != '' %}
+                {{ state_attr(room_sensor_entity, 'unit_of_measurement') or '°C' }}
+              {% else %}
+                °C
+              {% endif %}
+            current_setpoint_raw: >-
+              {% if states(thermostat_entity) == 'heat_cool' %}
+                {{ state_attr(thermostat_entity, 'target_temp_low') }}
+              {% else %}
+                {{ state_attr(thermostat_entity, 'temperature') }}
+              {% endif %}
+            high_setpoint_raw: >-
+              {{ state_attr(thermostat_entity, 'target_temp_high') }}
+
+        - variables:
+            thermostat_current_c: >-
+              {% set v = thermostat_current_raw | float(none) %}
+              {% if v is none %}
+                {{ none }}
+              {% elif thermostat_is_fahrenheit %}
+                {{ (v + (offset_c | float(0) * 9 / 5) - 32) * 5 / 9 }}
+              {% else %}
+                {{ v + (offset_c | float(0)) }}
+              {% endif %}
+
+            thermostat_max_c: >-
+              {% set v = thermostat_max_raw | float(none) %}
+              {% if v is none %}
+                25
+              {% elif thermostat_is_fahrenheit %}
+                {{ (v - 32) * 5 / 9 }}
+              {% else %}
+                {{ v }}
+              {% endif %}
+
+            external_room_temp_c: >-
+              {% if room_sensor_entity == '' %}
+                {{ none }}
+              {% else %}
+                {% set v = room_temperature_raw | float(none) %}
+                {% if v is none %}
+                  {{ none }}
+                {% elif room_temperature_unit in ['°F', 'F'] %}
+                  {{ (v - 32) * 5 / 9 }}
+                {% else %}
+                  {{ v }}
+                {% endif %}
+              {% endif %}
+
+            current_setpoint_c: >-
+              {% set v = current_setpoint_raw | float(none) %}
+              {% if v is none %}
+                {{ none }}
+              {% elif thermostat_is_fahrenheit %}
+                {{ (v - 32) * 5 / 9 }}
+              {% else %}
+                {{ v }}
+              {% endif %}
+
+            high_setpoint_native: >-
+              {% if high_setpoint_raw is none %}
+                {{ thermostat_max_raw }}
+              {% else %}
+                {{ high_setpoint_raw }}
+              {% endif %}
+
+        - variables:
+            next_setpoint_limit_c: >-
+              {% if thermostat_state_now == 'heat_cool' %}
+                {{ [thermostat_max_c | float(25) - 0.5, 0] | max }}
+              {% else %}
+                {{ thermostat_max_c | float(25) }}
+              {% endif %}
+
+            next_setpoint_c: >-
+              {% if current_setpoint_c is none %}
+                {{ none }}
+              {% else %}
+                {{ [current_setpoint_c | float + 0.5, next_setpoint_limit_c | float] | min }}
+              {% endif %}
+
+        - variables:
+            next_setpoint_native: >-
+              {% if next_setpoint_c is none %}
+                {{ none }}
+              {% elif thermostat_is_fahrenheit %}
+                {{ (next_setpoint_c | float * 9 / 5 + 32) | round(1) }}
+              {% else %}
+                {{ next_setpoint_c | float | round(1) }}
+              {% endif %}
+
+        # If the external room sensor reaches the target captured from the
+        # thermostat at startup, stop heating. No blueprint target is used.
+        - if:
+            - condition: template
+              value_template: >-
+                {{
+                  room_sensor_entity != ''
+                  and manual_target_c is not none
+                  and external_room_temp_c is not none
+                  and (external_room_temp_c | float) >= (manual_target_c | float)
+                  and states(thermostat_entity) not in ['off', 'unknown', 'unavailable']
+                }}
+          then:
+            - service: climate.set_hvac_mode
+              target:
+                entity_id: "{{ thermostat_entity }}"
+              data:
+                hvac_mode: "off"
+
+            - choose:
+                - conditions:
+                    - condition: template
+                      value_template: "{{ completion_entity != '' }}"
+                  sequence:
+                    - service: input_boolean.turn_on
+                      target:
+                        entity_id: "{{ completion_entity }}"
+
+            - choose:
+                - conditions:
+                    - condition: template
+                      value_template: "{{ stop_actions | length > 0 }}"
+                  sequence: !input heating_stop_actions
+
+            - stop: "External room sensor reached the captured thermostat target."
+
+        # For heat_cool mode, adjust the low target and preserve the high
+        # target the user selected.
+        - if:
+            - condition: template
+              value_template: >-
+                {{
+                  room_sensor_entity != ''
+                  and manual_target_c is not none
+                  and external_room_temp_c is not none
+                  and (external_room_temp_c | float) < (manual_target_c | float)
+                  and thermostat_current_c is not none
+                  and current_setpoint_c is not none
+                  and (thermostat_current_c | float) >= ((current_setpoint_c | float) - 0.25)
+                  and (current_setpoint_c | float) < (next_setpoint_limit_c | float)
+                  and thermostat_state_now in ['heat', 'heat_cool']
+                }}
+          then:
+            - choose:
+                - conditions:
+                    - condition: template
+                      value_template: "{{ thermostat_state_now == 'heat_cool' }}"
+                  sequence:
                     - service: climate.set_temperature
                       target:
                         entity_id: "{{ thermostat_entity }}"
                       data:
-                        hvac_mode: heat
-                        temperature: "{{ next_setpoint_native }}"
+                        hvac_mode: heat_cool
+                        target_temp_low: "{{ next_setpoint_native }}"
+                        target_temp_high: "{{ high_setpoint_native }}"
+              default:
+                - service: climate.set_temperature
+                  target:
+                    entity_id: "{{ thermostat_entity }}"
+                  data:
+                    temperature: "{{ next_setpoint_native }}"
 
-                - choose:
-                    - conditions:
-                        - condition: template
-                          value_template: "{{ completion_entity != '' }}"
-                      sequence:
-                        - service: input_boolean.turn_on
-                          target:
-                            entity_id: "{{ completion_entity }}"
+            - choose:
+                - conditions:
+                    - condition: template
+                      value_template: "{{ completion_entity != '' }}"
+                  sequence:
+                    - service: input_boolean.turn_on
+                      target:
+                        entity_id: "{{ completion_entity }}"
 
-        # Wait for occupancy, thermostat, or room-temperature changes,
-        # then re-evaluate the conditions above.
+        # Save readings, then wait for relevant state changes before checking
+        # again. The captured target remains fixed during this run, even as
+        # the automation raises the thermostat setpoint.
         - variables:
             snapshot_occupancy: "{{ states(occupancy_entity) }}"
             snapshot_climate_state: "{{ states(thermostat_entity) }}"
             snapshot_trv_temperature: >-
               {{ state_attr(thermostat_entity, 'current_temperature') }}
-            snapshot_single_target: >-
-              {{ state_attr(thermostat_entity, 'temperature') }}
-            snapshot_low_target: >-
-              {{ state_attr(thermostat_entity, 'target_temp_low') }}
-            snapshot_high_target: >-
-              {{ state_attr(thermostat_entity, 'target_temp_high') }}
+            snapshot_setpoint: >-
+              {% if states(thermostat_entity) == 'heat_cool' %}
+                {{ state_attr(thermostat_entity, 'target_temp_low') }}
+              {% else %}
+                {{ state_attr(thermostat_entity, 'temperature') }}
+              {% endif %}
             snapshot_room_temperature: >-
               {% if room_sensor_entity != '' %}
                 {{ states(room_sensor_entity) }}
@@ -476,9 +452,13 @@ action:
               states(occupancy_entity) != snapshot_occupancy
               or states(thermostat_entity) != snapshot_climate_state
               or state_attr(thermostat_entity, 'current_temperature') != snapshot_trv_temperature
-              or state_attr(thermostat_entity, 'temperature') != snapshot_single_target
-              or state_attr(thermostat_entity, 'target_temp_low') != snapshot_low_target
-              or state_attr(thermostat_entity, 'target_temp_high') != snapshot_high_target
+              or (
+                (
+                  state_attr(thermostat_entity, 'target_temp_low')
+                  if states(thermostat_entity) == 'heat_cool'
+                  else state_attr(thermostat_entity, 'temperature')
+                ) != snapshot_setpoint
+              )
               or (
                 room_sensor_entity != ''
                 and states(room_sensor_entity) != snapshot_room_temperature
