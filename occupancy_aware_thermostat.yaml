@@ -1,12 +1,12 @@
 blueprint:
   name: "🥶🌡️ [Thermostat] Occupancy-aware/Maunal Control thermostat"
   description: >
-    Occupancy never turns the thermostat on. Turn it on manually and the
-    automation captures the thermostat's current setpoint. If an external room
-    temperature sensor is selected, the automation raises the thermostat
-    setpoint in 0.5°C steps as the offset-adjusted thermostat reading catches
-    up, and stops heating when the external sensor reaches the captured target.
-    Without an external sensor, the thermostat controls its own heating cycle.
+    Occupancy never turns the thermostat on. When the thermostat is turned on
+    manually, this automation captures its setpoint. If an external room sensor
+    is selected, the thermostat setpoint increases in 0.5°C steps as the
+    offset-adjusted thermostat reading catches up, and heating stops when the
+    external sensor reaches the captured target. Without an external sensor,
+    the offset-adjusted thermostat reading is compared with the captured target.
     When occupancy clears after being present, the thermostat turns off after
     the configured delay.
   domain: automation
@@ -32,7 +32,8 @@ blueprint:
     room_temperature_sensor:
       name: External room temperature sensor (optional)
       description: >
-        Leave blank to let the thermostat use its own temperature reading.
+        Leave blank to use the thermostat's own temperature reading for the
+        target-reached check.
       default: ""
       selector:
         entity:
@@ -50,8 +51,8 @@ blueprint:
     thermostat_temperature_offset:
       name: Thermostat temperature offset
       description: >
-        Added to the thermostat's current temperature in °C before deciding
-        whether to raise its setpoint.
+        Added to the thermostat's current temperature in °C. It is not applied
+        to the external room sensor.
       default: 0
       selector:
         number:
@@ -103,8 +104,8 @@ mode: single
 max_exceeded: silent
 
 action:
-  # Capture the target the user selected. For heat_cool thermostats, use
-  # the lower target as the room target.
+  # Capture the thermostat target at the start of this run. For heat_cool,
+  # use its lower target as the room target.
   - variables:
       manual_target_raw: >-
         {% if trigger.id == 'thermostat_changed'
@@ -121,8 +122,6 @@ action:
         {% endif %}
 
   - variables:
-      thermostat_unit: >-
-        {{ state_attr(thermostat_entity, 'temperature_unit') or '°C' }}
       thermostat_is_fahrenheit: >-
         {{ state_attr(thermostat_entity, 'temperature_unit') in ['°F', 'F'] }}
 
@@ -148,8 +147,8 @@ action:
           and trigger.to_state.state not in ['off', 'unknown', 'unavailable']
         }}
 
-  # Do not set the thermostat's mode or setpoint here. The user has already
-  # turned it on and selected the target.
+  # Do not write a setpoint or HVAC mode here: the user has already selected
+  # the target and turned the thermostat on.
   - choose:
       - conditions:
           - condition: template
@@ -170,18 +169,6 @@ action:
                     value_template: "{{ start_actions | length > 0 }}"
                 sequence: !input heating_start_actions
 
-  # A Home Assistant restart only resumes control if the thermostat is
-  # already on. This never turns it on.
-  - choose:
-      - conditions:
-          - condition: template
-            value_template: >-
-              {{
-                trigger.id == 'home_assistant_started'
-                and states(thermostat_entity) not in ['off', 'unknown', 'unavailable']
-              }}
-        sequence: []
-
   - repeat:
       sequence:
         - if:
@@ -199,8 +186,7 @@ action:
             - variables:
                 presence_was_on: true
 
-        # Only shut off after occupancy has actually been observed and then
-        # cleared. If occupancy returns during the delay, do not shut off.
+        # Turn off only after occupancy was observed and then cleared.
         - if:
             - condition: template
               value_template: >-
@@ -313,12 +299,21 @@ action:
                 {{ v }}
               {% endif %}
 
-            high_setpoint_native: >-
-              {% if high_setpoint_raw is none %}
-                {{ thermostat_max_raw }}
+        - variables:
+            target_check_temp_c: >-
+              {% if room_sensor_entity != '' %}
+                {{ external_room_temp_c }}
               {% else %}
-                {{ high_setpoint_raw }}
+                {{ thermostat_current_c }}
               {% endif %}
+
+        - variables:
+            target_reached: >-
+              {{
+                manual_target_c is not none
+                and target_check_temp_c is not none
+                and (target_check_temp_c | float) >= (manual_target_c | float)
+              }}
 
         - variables:
             next_setpoint_limit_c: >-
@@ -344,17 +339,21 @@ action:
               {% else %}
                 {{ next_setpoint_c | float | round(1) }}
               {% endif %}
+            high_setpoint_native: >-
+              {% if high_setpoint_raw is none %}
+                {{ thermostat_max_raw }}
+              {% else %}
+                {{ high_setpoint_raw }}
+              {% endif %}
 
-        # If the external room sensor reaches the target captured from the
-        # thermostat at startup, stop heating. No blueprint target is used.
+        # Check the selected source against the captured target. The offset
+        # has already been applied to thermostat_current_c above; it is not
+        # applied to the external room sensor.
         - if:
             - condition: template
               value_template: >-
                 {{
-                  room_sensor_entity != ''
-                  and manual_target_c is not none
-                  and external_room_temp_c is not none
-                  and (external_room_temp_c | float) >= (manual_target_c | float)
+                  target_reached
                   and states(thermostat_entity) not in ['off', 'unknown', 'unavailable']
                 }}
           then:
@@ -379,10 +378,10 @@ action:
                       value_template: "{{ stop_actions | length > 0 }}"
                   sequence: !input heating_stop_actions
 
-            - stop: "External room sensor reached the captured thermostat target."
+            - stop: "Selected temperature source reached the captured target."
 
-        # For heat_cool mode, adjust the low target and preserve the high
-        # target the user selected.
+        # With an external sensor, increase the thermostat setpoint in 0.5°C
+        # steps when the offset-adjusted thermostat reading catches up.
         - if:
             - condition: template
               value_template: >-
@@ -426,9 +425,6 @@ action:
                       target:
                         entity_id: "{{ completion_entity }}"
 
-        # Save readings, then wait for relevant state changes before checking
-        # again. The captured target remains fixed during this run, even as
-        # the automation raises the thermostat setpoint.
         - variables:
             snapshot_occupancy: "{{ states(occupancy_entity) }}"
             snapshot_climate_state: "{{ states(thermostat_entity) }}"
