@@ -1,0 +1,82 @@
+blueprint:
+  name: 🤖 Central Boiler Control
+  description: Controls a central thermostat based on whether any room is heating and unblocked.
+  domain: automation
+  input:
+    room_thermostats:
+      name: Room Thermostats
+      description: Select the thermostats for the individual rooms.
+      selector:
+        entity:
+          filter:
+            domain: climate
+          multiple: true
+    central_thermostat:
+      name: Central Thermostat
+      description: The main boiler/thermostat to control.
+      selector:
+        entity:
+          filter:
+            domain: climate
+    temp_on:
+      name: Target Temperature (ON)
+      description: Temperature to set when heating is requested.
+      default: 22
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "°C"
+    temp_off:
+      name: Target Temperature (OFF)
+      description: Temperature to set when no rooms need heating.
+      default: 15
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "°C"
+
+mode: restart
+
+trigger:
+  - platform: state
+    entity_id: !input room_thermostats
+
+action:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: >
+              {% set rooms = state_attr('automation.central_boiler_control', 'room_thermostats') 
+                 if state_attr('automation.central_boiler_control', 'room_thermostats') 
+                 else expand(states.climate) %}
+              {# We use the input list provided in the automation instance #}
+              {% set room_entities = states.climate 
+                | selectattr('entity_id', 'in', expand(states.climate) | map(attribute='entity_id') | list) 
+                | list %}
+              
+              {# This logic checks if ANY selected room is heating AND blocked_by is 'none' #}
+              {% set rooms_list = !input room_thermostats %}
+              {% set active_heating = namespace(found=false) %}
+              {% for room in rooms_list %}
+                {% if is_state_attr(room, 'hvac_action', 'heating') and is_state_attr(room, 'heating_blocked_by', 'none') %}
+                  {% set active_heating.found = true %}
+                {% endif %}
+              {% endfor %}
+              {{ active_heating.found }}
+        sequence:
+          - service: climate.set_temperature
+            target:
+              entity_id: !input central_thermostat
+            data:
+              temperature: !input temp_on
+      - conditions:
+          - condition: template
+            value_template: "true" # Default fallback to OFF
+        sequence:
+          - service: climate.set_temperature
+            target:
+              entity_id: !input central_thermostat
+            data:
+              temperature: !input temp_off
