@@ -1,7 +1,5 @@
 blueprint:
   name: 🤖 [Better Thermostat] Central Boiler Control
-blueprint:
-  name: Central Boiler Control
   description: Controls a central thermostat based on whether any room is heating and unblocked.
   domain: automation
   input:
