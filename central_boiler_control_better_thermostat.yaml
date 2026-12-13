@@ -1,5 +1,7 @@
 blueprint:
-  name: 🤖 Central Boiler Control
+  name: 🤖 [Better Thermostat] Central Boiler Control
+blueprint:
+  name: Central Boiler Control
   description: Controls a central thermostat based on whether any room is heating and unblocked.
   domain: automation
   input:
@@ -39,6 +41,13 @@ blueprint:
 
 mode: restart
 
+# Map inputs to variables so they can be used inside the templates below
+variables:
+  rooms: !input room_thermostats
+  central_entity: !input central_thermostat
+  t_on: !input temp_on
+  t_off: !input temp_off
+
 trigger:
   - platform: state
     entity_id: !input room_thermostats
@@ -48,18 +57,8 @@ action:
       - conditions:
           - condition: template
             value_template: >
-              {% set rooms = state_attr('automation.central_boiler_control', 'room_thermostats') 
-                 if state_attr('automation.central_boiler_control', 'room_thermostats') 
-                 else expand(states.climate) %}
-              {# We use the input list provided in the automation instance #}
-              {% set room_entities = states.climate 
-                | selectattr('entity_id', 'in', expand(states.climate) | map(attribute='entity_id') | list) 
-                | list %}
-              
-              {# This logic checks if ANY selected room is heating AND blocked_by is 'none' #}
-              {% set rooms_list = !input room_thermostats %}
               {% set active_heating = namespace(found=false) %}
-              {% for room in rooms_list %}
+              {% for room in rooms %}
                 {% if is_state_attr(room, 'hvac_action', 'heating') and is_state_attr(room, 'heating_blocked_by', 'none') %}
                   {% set active_heating.found = true %}
                 {% endif %}
@@ -68,15 +67,15 @@ action:
         sequence:
           - service: climate.set_temperature
             target:
-              entity_id: !input central_thermostat
+              entity_id: "{{ central_entity }}"
             data:
-              temperature: !input temp_on
+              temperature: "{{ t_on }}"
       - conditions:
           - condition: template
-            value_template: "true" # Default fallback to OFF
+            value_template: "true"
         sequence:
           - service: climate.set_temperature
             target:
-              entity_id: !input central_thermostat
+              entity_id: "{{ central_entity }}"
             data:
-              temperature: !input temp_off
+              temperature: "{{ t_off }}"
