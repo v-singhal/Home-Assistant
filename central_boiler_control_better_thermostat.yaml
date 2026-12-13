@@ -40,8 +40,8 @@ trigger:
 
 action:
   - variables:
-      # We calculate the target temperature and the status in ONE block 
-      # to avoid converting the state objects into strings.
+      # We calculate EVERYTHING here in one block.
+      # The 'active' variable is LOCAL to this template, so it stays as a list of objects.
       boiler_target: >
         {% set active = expand(rooms) 
            | selectattr('attributes.hvac_action', 'eq', 'heating') 
@@ -54,7 +54,7 @@ action:
         {% endif %}
 
   - choose:
-      # IF boiler_target is a temperature (not 'OFF')
+      # CASE 1: We have a temperature (boiler_target is not 'OFF')
       - conditions:
           - condition: template
             value_template: "{{ boiler_target != 'OFF' }}"
@@ -70,7 +70,7 @@ action:
             data:
               temperature: "{{ boiler_target }}"
       
-      # IF boiler_target is 'OFF'
+      # CASE 2: No rooms need heat (boiler_target is 'OFF')
       - conditions:
           - condition: template
             value_template: "{{ boiler_target == 'OFF' }}"
