@@ -4,6 +4,7 @@ blueprint:
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
+
   input:
     room_thermostats:
       name: Room Thermostats
@@ -39,13 +40,13 @@ trigger:
 
 action:
   - variables:
-      # Create a list of rooms that are currently requesting heat and are not blocked
+      # Filter for rooms that are heating AND have a blocked_by value of either 'none' or null/None
       active_rooms: >
         {{ expand(rooms) 
            | selectattr('attributes.hvac_action', 'eq', 'heating') 
-           | selectattr('attributes.heating_blocked_by', 'eq', 'none') 
+           | selectattr('attributes.heating_blocked_by', 'in', ['none', None]) 
            | list }}
-      # Get the maximum target temperature from that list
+      # Get the maximum target temperature from the active rooms
       max_temp: >
         {{ active_rooms | map(attribute='attributes.temperature') | max if active_rooms | count > 0 else none }}
 
