@@ -2,6 +2,9 @@ blueprint:
   name: 🤖 [Better Thermostat] Central Boiler Control
   description: Controls a central thermostat based on whether any room is heating and unblocked.
   domain: automation
+  homeassistant:
+    min_version: "2024.10.0"
+  
   input:
     room_thermostats:
       name: Room Thermostats
