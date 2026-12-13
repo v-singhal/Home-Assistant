@@ -40,21 +40,24 @@ trigger:
 
 action:
   - variables:
-      # Filter for rooms that are heating AND have a blocked_by value of either 'none' or null/None
-      active_rooms: >
-        {{ expand(rooms) 
+      # We calculate the target temperature and the status in ONE block 
+      # to avoid converting the state objects into strings.
+      boiler_target: >
+        {% set active = expand(rooms) 
            | selectattr('attributes.hvac_action', 'eq', 'heating') 
            | selectattr('attributes.heating_blocked_by', 'in', ['none', None]) 
-           | list }}
-      # Get the maximum target temperature from the active rooms
-      max_temp: >
-        {{ active_rooms | map(attribute='attributes.temperature') | max if active_rooms | count > 0 else none }}
+           | list %}
+        {% if active | count > 0 %}
+          {{ active | map(attribute='attributes.temperature') | max }}
+        {% else %}
+          OFF
+        {% endif %}
 
   - choose:
-      # IF there are active rooms, set boiler to HEAT and match the highest TRV temp
+      # IF boiler_target is a temperature (not 'OFF')
       - conditions:
           - condition: template
-            value_template: "{{ active_rooms | count > 0 }}"
+            value_template: "{{ boiler_target != 'OFF' }}"
         sequence:
           - service: climate.set_hvac_mode
             target:
@@ -65,12 +68,12 @@ action:
             target:
               entity_id: "{{ central_entity }}"
             data:
-              temperature: "{{ max_temp }}"
+              temperature: "{{ boiler_target }}"
       
-      # ELSE, turn the central thermostat completely OFF
+      # IF boiler_target is 'OFF'
       - conditions:
           - condition: template
-            value_template: "{{ active_rooms | count == 0 }}"
+            value_template: "{{ boiler_target == 'OFF' }}"
         sequence:
           - service: climate.set_hvac_mode
             target:
