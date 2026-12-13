@@ -4,7 +4,6 @@ blueprint:
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
-  
   input:
     room_thermostats:
       name: Room Thermostats
@@ -21,62 +20,59 @@ blueprint:
         entity:
           filter:
             domain: climate
-    temp_on:
-      name: Target Temperature (ON)
-      description: Temperature to set when heating is requested.
-      default: 22
-      selector:
-        number:
-          min: 0
-          max: 100
-          unit_of_measurement: "°C"
-    temp_off:
-      name: Target Temperature (OFF)
-      description: Temperature to set when no rooms need heating.
-      default: 15
-      selector:
-        number:
-          min: 0
-          max: 100
-          unit_of_measurement: "°C"
 
 mode: restart
 
-# Map inputs to variables so they can be used inside the templates below
 variables:
   rooms: !input room_thermostats
   central_entity: !input central_thermostat
-  t_on: !input temp_on
-  t_off: !input temp_off
 
 trigger:
   - platform: state
     entity_id: !input room_thermostats
+    attribute: hvac_action
+  - platform: state
+    entity_id: !input room_thermostats
+    attribute: heating_blocked_by
+  - platform: homeassistant
+    event: start
 
 action:
+  - variables:
+      # Create a list of rooms that are currently requesting heat and are not blocked
+      active_rooms: >
+        {{ expand(rooms) 
+           | selectattr('attributes.hvac_action', 'eq', 'heating') 
+           | selectattr('attributes.heating_blocked_by', 'eq', 'none') 
+           | list }}
+      # Get the maximum target temperature from that list
+      max_temp: >
+        {{ active_rooms | map(attribute='attributes.temperature') | max if active_rooms | count > 0 else none }}
+
   - choose:
+      # IF there are active rooms, set boiler to HEAT and match the highest TRV temp
       - conditions:
           - condition: template
-            value_template: >
-              {% set active_heating = namespace(found=false) %}
-              {% for room in rooms %}
-                {% if is_state_attr(room, 'hvac_action', 'heating') and is_state_attr(room, 'heating_blocked_by', 'none') %}
-                  {% set active_heating.found = true %}
-                {% endif %}
-              {% endfor %}
-              {{ active_heating.found }}
+            value_template: "{{ active_rooms | count > 0 }}"
         sequence:
+          - service: climate.set_hvac_mode
+            target:
+              entity_id: "{{ central_entity }}"
+            data:
+              hvac_mode: heat
           - service: climate.set_temperature
             target:
               entity_id: "{{ central_entity }}"
             data:
-              temperature: "{{ t_on }}"
+              temperature: "{{ max_temp }}"
+      
+      # ELSE, turn the central thermostat completely OFF
       - conditions:
           - condition: template
-            value_template: "true"
+            value_template: "{{ active_rooms | count == 0 }}"
         sequence:
-          - service: climate.set_temperature
+          - service: climate.set_hvac_mode
             target:
               entity_id: "{{ central_entity }}"
             data:
-              temperature: "{{ t_off }}"
+              hvac_mode: "off"
