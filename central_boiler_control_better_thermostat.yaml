@@ -35,26 +35,34 @@ trigger:
   - platform: state
     entity_id: !input room_thermostats
     attribute: heating_blocked_by
+  - platform: state
+    entity_id: !input room_thermostats
+    attribute: temperature
   - platform: homeassistant
     event: start
 
 action:
   - variables:
-      # We calculate EVERYTHING here in one block.
-      # The 'active' variable is LOCAL to this template, so it stays as a list of objects.
       boiler_target: >
-        {% set active = expand(rooms) 
-           | selectattr('attributes.hvac_action', 'eq', 'heating') 
-           | selectattr('attributes.heating_blocked_by', 'in', ['none', None]) 
-           | list %}
-        {% if active | count > 0 %}
-          {{ active | map(attribute='attributes.temperature') | max }}
+        {# We use a namespace to build a list of active rooms manually #}
+        {% set ns = namespace(active=[]) %}
+        {% for room in expand(rooms) %}
+          {# Check 1: Is the room currently heating? #}
+          {% if is_state_attr(room.entity_id, 'hvac_action', 'heating') %}
+            {# Check 2: Is it unblocked? (Treats 'none', None, or missing as unblocked) #}
+            {% if state_attr(room.entity_id, 'heating_blocked_by') in ['none', None] %}
+              {% set ns.active = ns.active + [room] %}
+            {% endif %}
+          {% endif %}
+        {% endfor %}
+        
+        {% if ns.active | count > 0 %}
+          {{ ns.active | map(attribute='attributes.temperature') | max }}
         {% else %}
           OFF
         {% endif %}
 
   - choose:
-      # CASE 1: We have a temperature (boiler_target is not 'OFF')
       - conditions:
           - condition: template
             value_template: "{{ boiler_target != 'OFF' }}"
@@ -70,7 +78,6 @@ action:
             data:
               temperature: "{{ boiler_target }}"
       
-      # CASE 2: No rooms need heat (boiler_target is 'OFF')
       - conditions:
           - condition: template
             value_template: "{{ boiler_target == 'OFF' }}"
@@ -80,3 +87,4 @@ action:
               entity_id: "{{ central_entity }}"
             data:
               hvac_mode: "off"
+
