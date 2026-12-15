@@ -39,6 +39,7 @@ blueprint:
           name: Room 1 | Occupancy sensor
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class: occupancy
@@ -46,6 +47,7 @@ blueprint:
           name: Room 1 | TRV
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: climate
         room_1_temp:
@@ -65,17 +67,19 @@ blueprint:
       input:
         room_2_sensor:
           name: Room 2 | Occupancy sensor
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class: occupancy
         room_2_trv:
           name: Room 2 | TRV
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: climate
         room_2_temp:
@@ -95,17 +99,19 @@ blueprint:
       input:
         room_3_sensor:
           name: Room 3 | Occupancy sensor
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class: occupancy
         room_3_trv:
           name: Room 3 | TRV
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: climate
         room_3_temp:
@@ -125,17 +131,19 @@ blueprint:
       input:
         room_4_sensor:
           name: Room 4 | Occupancy sensor
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class: occupancy
         room_4_trv:
           name: Room 4 | TRV
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: climate
         room_4_temp:
@@ -155,17 +163,19 @@ blueprint:
       input:
         room_5_sensor:
           name: Room 5 | Occupancy sensor
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class: occupancy
         room_5_trv:
           name: Room 5 | TRV
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: climate
         room_5_temp:
@@ -185,17 +195,19 @@ blueprint:
       input:
         room_6_sensor:
           name: Room 6 | Occupancy sensor
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class: occupancy
         room_6_trv:
           name: Room 6 | TRV
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: climate
         room_6_temp:
@@ -215,17 +227,19 @@ blueprint:
       input:
         room_7_sensor:
           name: Room 7 | Occupancy sensor
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class: occupancy
         room_7_trv:
           name: Room 7 | TRV
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: climate
         room_7_temp:
@@ -245,17 +259,19 @@ blueprint:
       input:
         room_8_sensor:
           name: Room 8 | Occupancy sensor
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class: occupancy
         room_8_trv:
           name: Room 8 | TRV
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: climate
         room_8_temp:
@@ -275,17 +291,19 @@ blueprint:
       input:
         room_9_sensor:
           name: Room 9 | Occupancy sensor
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class: occupancy
         room_9_trv:
           name: Room 9 | TRV
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: climate
         room_9_temp:
@@ -305,17 +323,19 @@ blueprint:
       input:
         room_10_sensor:
           name: Room 10 | Occupancy sensor
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: binary_sensor
                   device_class: occupancy
         room_10_trv:
           name: Room 10 | TRV
-          default: ""
+          default: []
           selector:
             entity:
+              multiple: true
               filter:
                 - domain: climate
         room_10_temp:
@@ -374,11 +394,13 @@ trigger:
 
 condition:
   - condition: template
-    value_template: "{{ trigger.entity_id in sensors }}"
+    value_template: "{{ trigger.entity_id in (sensors | map('join') | list) }}"
 
 action:
   - variables:
-      idx: "{{ sensors.index(trigger.entity_id) }}"
+      sensor_ids: "{{ sensors | map('join') | list }}"
+      trv_ids: "{{ trvs | map('join') | list }}"
+      idx: "{{ (sensors | map('join') | list).index(trigger.entity_id) }}"
   - choose:
       - conditions:
           - condition: trigger
@@ -388,15 +410,15 @@ action:
           - condition: template
             value_template: "{{ is_state(trigger.entity_id, 'on') }}"
           - condition: template
-            value_template: "{{ trvs[idx] | length > 0 }}"
+            value_template: "{{ trv_ids[idx] | length > 0 }}"
           - service: climate.set_hvac_mode
             target:
-              entity_id: "{{ trvs[idx] }}"
+              entity_id: "{{ trv_ids[idx] }}"
             data:
               hvac_mode: heat
           - service: climate.set_temperature
             target:
-              entity_id: "{{ trvs[idx] }}"
+              entity_id: "{{ trv_ids[idx] }}"
             data:
               temperature: "{{ temps[idx] }}"
       - conditions:
@@ -407,10 +429,10 @@ action:
           - condition: template
             value_template: "{{ is_state(trigger.entity_id, 'off') }}"
           - condition: template
-            value_template: "{{ trvs[idx] | length > 0 }}"
+            value_template: "{{ trv_ids[idx] | length > 0 }}"
           - service: climate.set_hvac_mode
             target:
-              entity_id: "{{ trvs[idx] }}"
+              entity_id: "{{ trv_ids[idx] }}"
             data:
               hvac_mode: "off"
 
