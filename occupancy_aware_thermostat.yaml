@@ -1,10 +1,11 @@
 blueprint:
   name: "🤖🥶 [Thermostat] Room Radiator - Occupancy Control"
   description: >-
-    Controls up to 10 radiator TRVs based on occupancy sensors. All ten rooms are required:
-    each room needs an occupancy sensor and a TRV. When occupancy is detected, the TRV is set
-    to heat after the turn-on delay, then set to the room's target temperature. When the room
-    becomes vacant, the TRV is turned off after the turn-off delay.
+    Controls up to 10 radiator TRVs based on occupancy sensors. Room 1 is required.
+    Rooms 2 to 10 are optional: leave a room's sensor or TRV empty to skip it.
+    When occupancy is detected, the TRV is set to heat after the turn-on delay, then set to
+    the room's target temperature. When the room becomes vacant, the TRV is turned off after
+    the turn-off delay.
   domain: automation
   input:
     global_timing:
@@ -31,8 +32,8 @@ blueprint:
             duration:
 
     room_1:
-      name: Room 1
-      collapsed: true
+      name: Room 1 (required)
+      collapsed: false
       input:
         room_1_sensor:
           name: Room 1 | Occupancy sensor
@@ -59,11 +60,12 @@ blueprint:
               mode: slider
 
     room_2:
-      name: Room 2
+      name: Room 2 (optional)
       collapsed: true
       input:
         room_2_sensor:
           name: Room 2 | Occupancy sensor
+          default: ""
           selector:
             entity:
               filter:
@@ -71,6 +73,7 @@ blueprint:
                   device_class: occupancy
         room_2_trv:
           name: Room 2 | TRV
+          default: ""
           selector:
             entity:
               filter:
@@ -87,11 +90,12 @@ blueprint:
               mode: slider
 
     room_3:
-      name: Room 3
+      name: Room 3 (optional)
       collapsed: true
       input:
         room_3_sensor:
           name: Room 3 | Occupancy sensor
+          default: ""
           selector:
             entity:
               filter:
@@ -99,6 +103,7 @@ blueprint:
                   device_class: occupancy
         room_3_trv:
           name: Room 3 | TRV
+          default: ""
           selector:
             entity:
               filter:
@@ -115,11 +120,12 @@ blueprint:
               mode: slider
 
     room_4:
-      name: Room 4
+      name: Room 4 (optional)
       collapsed: true
       input:
         room_4_sensor:
           name: Room 4 | Occupancy sensor
+          default: ""
           selector:
             entity:
               filter:
@@ -127,6 +133,7 @@ blueprint:
                   device_class: occupancy
         room_4_trv:
           name: Room 4 | TRV
+          default: ""
           selector:
             entity:
               filter:
@@ -143,11 +150,12 @@ blueprint:
               mode: slider
 
     room_5:
-      name: Room 5
+      name: Room 5 (optional)
       collapsed: true
       input:
         room_5_sensor:
           name: Room 5 | Occupancy sensor
+          default: ""
           selector:
             entity:
               filter:
@@ -155,6 +163,7 @@ blueprint:
                   device_class: occupancy
         room_5_trv:
           name: Room 5 | TRV
+          default: ""
           selector:
             entity:
               filter:
@@ -171,11 +180,12 @@ blueprint:
               mode: slider
 
     room_6:
-      name: Room 6
+      name: Room 6 (optional)
       collapsed: true
       input:
         room_6_sensor:
           name: Room 6 | Occupancy sensor
+          default: ""
           selector:
             entity:
               filter:
@@ -183,6 +193,7 @@ blueprint:
                   device_class: occupancy
         room_6_trv:
           name: Room 6 | TRV
+          default: ""
           selector:
             entity:
               filter:
@@ -199,11 +210,12 @@ blueprint:
               mode: slider
 
     room_7:
-      name: Room 7
+      name: Room 7 (optional)
       collapsed: true
       input:
         room_7_sensor:
           name: Room 7 | Occupancy sensor
+          default: ""
           selector:
             entity:
               filter:
@@ -211,6 +223,7 @@ blueprint:
                   device_class: occupancy
         room_7_trv:
           name: Room 7 | TRV
+          default: ""
           selector:
             entity:
               filter:
@@ -227,11 +240,12 @@ blueprint:
               mode: slider
 
     room_8:
-      name: Room 8
+      name: Room 8 (optional)
       collapsed: true
       input:
         room_8_sensor:
           name: Room 8 | Occupancy sensor
+          default: ""
           selector:
             entity:
               filter:
@@ -239,6 +253,7 @@ blueprint:
                   device_class: occupancy
         room_8_trv:
           name: Room 8 | TRV
+          default: ""
           selector:
             entity:
               filter:
@@ -255,11 +270,12 @@ blueprint:
               mode: slider
 
     room_9:
-      name: Room 9
+      name: Room 9 (optional)
       collapsed: true
       input:
         room_9_sensor:
           name: Room 9 | Occupancy sensor
+          default: ""
           selector:
             entity:
               filter:
@@ -267,6 +283,7 @@ blueprint:
                   device_class: occupancy
         room_9_trv:
           name: Room 9 | TRV
+          default: ""
           selector:
             entity:
               filter:
@@ -283,11 +300,12 @@ blueprint:
               mode: slider
 
     room_10:
-      name: Room 10
+      name: Room 10 (optional)
       collapsed: true
       input:
         room_10_sensor:
           name: Room 10 | Occupancy sensor
+          default: ""
           selector:
             entity:
               filter:
@@ -295,6 +313,7 @@ blueprint:
                   device_class: occupancy
         room_10_trv:
           name: Room 10 | TRV
+          default: ""
           selector:
             entity:
               filter:
@@ -310,71 +329,55 @@ blueprint:
               unit_of_measurement: "°C"
               mode: slider
 
+variables:
+  sensors:
+    - !input room_1_sensor
+    - !input room_2_sensor
+    - !input room_3_sensor
+    - !input room_4_sensor
+    - !input room_5_sensor
+    - !input room_6_sensor
+    - !input room_7_sensor
+    - !input room_8_sensor
+    - !input room_9_sensor
+    - !input room_10_sensor
+  trvs:
+    - !input room_1_trv
+    - !input room_2_trv
+    - !input room_3_trv
+    - !input room_4_trv
+    - !input room_5_trv
+    - !input room_6_trv
+    - !input room_7_trv
+    - !input room_8_trv
+    - !input room_9_trv
+    - !input room_10_trv
+  temps:
+    - !input room_1_temp
+    - !input room_2_temp
+    - !input room_3_temp
+    - !input room_4_temp
+    - !input room_5_temp
+    - !input room_6_temp
+    - !input room_7_temp
+    - !input room_8_temp
+    - !input room_9_temp
+    - !input room_10_temp
+
 trigger:
   - platform: state
     id: occupied
-    entity_id:
-      - !input room_1_sensor
-      - !input room_2_sensor
-      - !input room_3_sensor
-      - !input room_4_sensor
-      - !input room_5_sensor
-      - !input room_6_sensor
-      - !input room_7_sensor
-      - !input room_8_sensor
-      - !input room_9_sensor
-      - !input room_10_sensor
     to: "on"
   - platform: state
     id: vacant
-    entity_id:
-      - !input room_1_sensor
-      - !input room_2_sensor
-      - !input room_3_sensor
-      - !input room_4_sensor
-      - !input room_5_sensor
-      - !input room_6_sensor
-      - !input room_7_sensor
-      - !input room_8_sensor
-      - !input room_9_sensor
-      - !input room_10_sensor
     to: "off"
+
+condition:
+  - condition: template
+    value_template: "{{ trigger.entity_id in sensors }}"
 
 action:
   - variables:
-      sensors:
-        - !input room_1_sensor
-        - !input room_2_sensor
-        - !input room_3_sensor
-        - !input room_4_sensor
-        - !input room_5_sensor
-        - !input room_6_sensor
-        - !input room_7_sensor
-        - !input room_8_sensor
-        - !input room_9_sensor
-        - !input room_10_sensor
-      trvs:
-        - !input room_1_trv
-        - !input room_2_trv
-        - !input room_3_trv
-        - !input room_4_trv
-        - !input room_5_trv
-        - !input room_6_trv
-        - !input room_7_trv
-        - !input room_8_trv
-        - !input room_9_trv
-        - !input room_10_trv
-      temps:
-        - !input room_1_temp
-        - !input room_2_temp
-        - !input room_3_temp
-        - !input room_4_temp
-        - !input room_5_temp
-        - !input room_6_temp
-        - !input room_7_temp
-        - !input room_8_temp
-        - !input room_9_temp
-        - !input room_10_temp
       idx: "{{ sensors.index(trigger.entity_id) }}"
   - choose:
       - conditions:
@@ -384,6 +387,8 @@ action:
           - delay: !input turn_on_delay
           - condition: template
             value_template: "{{ is_state(trigger.entity_id, 'on') }}"
+          - condition: template
+            value_template: "{{ trvs[idx] | length > 0 }}"
           - service: climate.set_hvac_mode
             target:
               entity_id: "{{ trvs[idx] }}"
@@ -401,6 +406,8 @@ action:
           - delay: !input turn_off_delay
           - condition: template
             value_template: "{{ is_state(trigger.entity_id, 'off') }}"
+          - condition: template
+            value_template: "{{ trvs[idx] | length > 0 }}"
           - service: climate.set_hvac_mode
             target:
               entity_id: "{{ trvs[idx] }}"
