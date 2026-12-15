@@ -4,27 +4,18 @@ blueprint:
     This automation manages up to 10 radiator TRVs based on room occupancy.
     
     HOW IT WORKS:
-    - Shared Settings: The 'Target Temperature', 'Turn-On Delay', and 'Turn-Off Delay' apply to ALL rooms.
-    - Turning On: When a room is occupied, the system waits for the 'Turn-On Delay'. If still occupied, it sets the TRV to 'Heat' and the target temperature.
+    - Global Delays: The 'Turn-On' and 'Turn-Off' delays apply to all rooms.
+    - Room-Specific Temp: Each room has its own Target Temperature.
+    - Turning On: When occupied, the system waits for the 'Turn-On Delay'. If still occupied, it sets that room's TRV to 'Heat' and uses that room's specific Target Temperature.
     - Turning Off: When vacant, the system waits for the 'Turn-Off Delay'. If still vacant, the TRV is turned 'Off'.
     
     FIELD RELEVANCE:
-    - Target Temperature: The heat level the room will jump to when activated.
-    - Turn-On Delay: Prevents heat from kicking in for brief entries (e.g., walking through a room).
-    - Turn-Off Delay: Prevents heat from flickering off during brief moments of stillness.
-    - Room Groups: Each group pairs one occupancy sensor with one radiator.
+    - Turn-On Delay: Prevents heat from kicking in for brief entries.
+    - Turn-Off Delay: Prevents heat from flickering off during brief stillness.
+    - Room Groups: Pair a sensor, a TRV, and a desired temperature for each room.
   domain: automation
   input:
-    # --- GLOBAL SETTINGS SECTION ---
-    target_temp:
-      name: Shared Target Temperature
-      default: 19
-      selector:
-        number:
-          min: 10
-          max: 30
-          step: 0.5
-          unit_of_measurement: "°C"
+    # --- GLOBAL DELAYS ---
     on_delay:
       name: Shared Turn-On Delay
       default: "00:01:00"
@@ -36,7 +27,7 @@ blueprint:
       selector:
         duration: {}
     
-    # --- ROOM GROUPS (Creates visual 'cards' in UI) ---
+    # --- ROOM GROUPS (TRV, Occupancy, Target Temp) ---
     room_1:
       name: Room 1
       selector:
@@ -45,6 +36,8 @@ blueprint:
             selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
           - name: Radiator TRV
             selector: { entity: { filter: { domain: climate } } }
+          - name: Target Temperature
+            selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
     room_2:
       name: Room 2
       selector:
@@ -53,6 +46,8 @@ blueprint:
             selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
           - name: Radiator TRV
             selector: { entity: { filter: { domain: climate } } }
+          - name: Target Temperature
+            selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
     room_3:
       name: Room 3
       selector:
@@ -61,6 +56,8 @@ blueprint:
             selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
           - name: Radiator TRV
             selector: { entity: { filter: { domain: climate } } }
+          - name: Target Temperature
+            selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
     room_4:
       name: Room 4
       selector:
@@ -69,6 +66,8 @@ blueprint:
             selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
           - name: Radiator TRV
             selector: { entity: { filter: { domain: climate } } }
+          - name: Target Temperature
+            selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
     room_5:
       name: Room 5
       selector:
@@ -77,6 +76,8 @@ blueprint:
             selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
           - name: Radiator TRV
             selector: { entity: { filter: { domain: climate } } }
+          - name: Target Temperature
+            selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
     room_6:
       name: Room 6
       selector:
@@ -85,6 +86,8 @@ blueprint:
             selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
           - name: Radiator TRV
             selector: { entity: { filter: { domain: climate } } }
+          - name: Target Temperature
+            selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
     room_7:
       name: Room 7
       selector:
@@ -93,6 +96,8 @@ blueprint:
             selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
           - name: Radiator TRV
             selector: { entity: { filter: { domain: climate } } }
+          - name: Target Temperature
+            selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
     room_8:
       name: Room 8
       selector:
@@ -101,6 +106,8 @@ blueprint:
             selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
           - name: Radiator TRV
             selector: { entity: { filter: { domain: climate } } }
+          - name: Target Temperature
+            selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
     room_9:
       name: Room 9
       selector:
@@ -109,6 +116,8 @@ blueprint:
             selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
           - name: Radiator TRV
             selector: { entity: { filter: { domain: climate } } }
+          - name: Target Temperature
+            selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
     room_10:
       name: Room 10
       selector:
@@ -117,13 +126,15 @@ blueprint:
             selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
           - name: Radiator TRV
             selector: { entity: { filter: { domain: climate } } }
+          - name: Target Temperature
+            selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
 
 mode: parallel
 
 trigger:
   - platform: state
     entity_id: 
-      - !input room_1.0 # In groups, index 0 is the first item (Sensor)
+      - !input room_1.0
       - !input room_2.0
       - !input room_3.0
       - !input room_4.0
@@ -136,21 +147,8 @@ trigger:
 
 action:
   - variables:
-      # Map the sensor (index 0) to the TRV (index 1) for the triggered room
-      trv_entity: >
-        {% set mapping = {
-          '!input room_1.0': '!input room_1.1',
-          '!input room_2.0': '!input room_2.1',
-          '!input room_3.0': '!input room_3.1',
-          '!input room_4.0': '!input room_4.1',
-          '!input room_5.0': '!input room_5.1',
-          '!input room_6.0': '!input room_6.1',
-          '!input room_7.0': '!input room_7.1',
-          '!input room_8.0': '!input room_8.1',
-          '!input room_9.0': '!input room_9.1',
-          '!input room_10.0': '!input room_10.1'
-        } %}
-        {# We resolve the inputs to actual entity IDs #}
+      # Identify the TRV and Target Temp associated with the triggered sensor
+      room_data: >
         {% set sensors = [
           states('!input room_1.0'), states('!input room_2.0'), states('!input room_3.0'),
           states('!input room_4.0'), states('!input room_5.0'), states('!input room_6.0'),
@@ -161,9 +159,22 @@ action:
           states('!input room_4.1'), states('!input room_5.1'), states('!input room_6.1'),
           states('!input room_7.1'), states('!input room_8.1'), states('!input room_9.1'),
           states('!input room_10.1') ] %}
-        {{ trvs[sensors.index(trigger.entity_id)] if trigger.entity_id in sensors else none }}
+        {% set temps = [
+          states('!input room_1.2'), states('!input room_2.2'), states('!input room_3.2'),
+          states('!input room_4.2'), states('!input room_5.2'), states('!input room_6.2'),
+          states('!input room_7.2'), states('!input room_8.2'), states('!input room_9.2'),
+          states('!input room_10.2') ] %}
+        {% if trigger.entity_id in sensors %}
+          {% set idx = sensors.index(trigger.entity_id) %}
+          {{ {'trv': trvs[idx], 'temp': temps[idx]} }}
+        {% else %}
+          {{ none }}
+        {% endif %}
+      trv_entity: "{{ room_data.trv if room_data is not none else none }}"
+      target_temp: "{{ room_data.temp if room_data is not none else none }}"
 
   - choose:
+      # LOGIC: OCCUPIED
       - conditions:
           - condition: state
             entity_id: "{{ trigger.entity_id }}"
@@ -182,8 +193,9 @@ action:
             target:
               entity_id: "{{ trv_entity }}"
             data:
-              temperature: !input target_temp
+              temperature: "{{ target_temp }}"
 
+      # LOGIC: VACANT
       - conditions:
           - condition: state
             entity_id: "{{ trigger.entity_id }}"
@@ -198,3 +210,4 @@ action:
               entity_id: "{{ trv_entity }}"
             data:
               hvac_mode: "off"
+
