@@ -1,0 +1,164 @@
+blueprint:
+  name: "🤖 Radiator TRVs — occupancy shutoff"
+  description: >
+    Turn off each selected radiator climate entity after its matching
+    occupancy sensor clears. Pair entities by selection order.
+  domain: automation
+  input:
+    trvs:
+      name: Radiator TRVs
+      description: Select up to 10 climate entities, in room order.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: climate
+
+    occupancy_sensors:
+      name: Occupancy sensors
+      description: >
+        Select the matching sensors in the same order as the TRVs.
+        Choose binary sensors that report on when occupied and off when clear.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: binary_sensor
+
+    global_delay:
+      name: Default shutoff delay
+      description: Used when a room's override delay is zero.
+      default:
+        hours: 0
+        minutes: 5
+        seconds: 0
+      selector:
+        duration:
+          enable_day: false
+          enable_second: true
+
+    delay_1:
+      name: "Room 1 — delay (zero uses default)"
+      default: {hours: 0, minutes: 0, seconds: 0}
+      selector:
+        duration: {enable_day: false, enable_second: true}
+    delay_2:
+      name: "Room 2 — delay (zero uses default)"
+      default: {hours: 0, minutes: 0, seconds: 0}
+      selector:
+        duration: {enable_day: false, enable_second: true}
+    delay_3:
+      name: "Room 3 — delay (zero uses default)"
+      default: {hours: 0, minutes: 0, seconds: 0}
+      selector:
+        duration: {enable_day: false, enable_second: true}
+    delay_4:
+      name: "Room 4 — delay (zero uses default)"
+      default: {hours: 0, minutes: 0, seconds: 0}
+      selector:
+        duration: {enable_day: false, enable_second: true}
+    delay_5:
+      name: "Room 5 — delay (zero uses default)"
+      default: {hours: 0, minutes: 0, seconds: 0}
+      selector:
+        duration: {enable_day: false, enable_second: true}
+    delay_6:
+      name: "Room 6 — delay (zero uses default)"
+      default: {hours: 0, minutes: 0, seconds: 0}
+      selector:
+        duration: {enable_day: false, enable_second: true}
+    delay_7:
+      name: "Room 7 — delay (zero uses default)"
+      default: {hours: 0, minutes: 0, seconds: 0}
+      selector:
+        duration: {enable_day: false, enable_second: true}
+    delay_8:
+      name: "Room 8 — delay (zero uses default)"
+      default: {hours: 0, minutes: 0, seconds: 0}
+      selector:
+        duration: {enable_day: false, enable_second: true}
+    delay_9:
+      name: "Room 9 — delay (zero uses default)"
+      default: {hours: 0, minutes: 0, seconds: 0}
+      selector:
+        duration: {enable_day: false, enable_second: true}
+    delay_10:
+      name: "Room 10 — delay (zero uses default)"
+      default: {hours: 0, minutes: 0, seconds: 0}
+      selector:
+        duration: {enable_day: false, enable_second: true}
+
+mode: parallel
+max: 10
+
+variables:
+  trvs: !input trvs
+  occupancy_sensors: !input occupancy_sensors
+  global_delay: !input global_delay
+  room_delays:
+    - !input delay_1
+    - !input delay_2
+    - !input delay_3
+    - !input delay_4
+    - !input delay_5
+    - !input delay_6
+    - !input delay_7
+    - !input delay_8
+    - !input delay_9
+    - !input delay_10
+
+triggers:
+  - trigger: event
+    event_type: state_changed
+
+conditions:
+  - condition: template
+    value_template: >
+      {% set e = trigger.event.data.entity_id %}
+      {% set old = trigger.event.data.old_state %}
+      {% set new = trigger.event.data.new_state %}
+      {% set ns = namespace(matched=false) %}
+      {% if new is not none and old is not none
+            and new.state == 'off' and old.state != 'off' %}
+        {% for sensor in occupancy_sensors %}
+          {% if sensor == e and loop.index0 < (trvs | length) %}
+            {% set ns.matched = true %}
+          {% endif %}
+        {% endfor %}
+      {% endif %}
+      {{ ns.matched }}
+
+actions:
+  - variables:
+      sensor_id: "{{ trigger.event.data.entity_id }}"
+      pair_index: >-
+        {% set ns = namespace(i=-1) %}
+        {% for sensor in occupancy_sensors %}
+          {% if sensor == trigger.event.data.entity_id %}
+            {% set ns.i = loop.index0 %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.i }}
+      trv_id: "{{ trvs[pair_index | int] }}"
+      wait_seconds: >-
+        {% set i = pair_index | int %}
+        {% set d = room_delays[i] %}
+        {% set room_s =
+          (d.hours | default(0) | int * 3600)
+          + (d.minutes | default(0) | int * 60)
+          + (d.seconds | default(0) | int) %}
+        {% set default_s =
+          (global_delay.hours | default(0) | int * 3600)
+          + (global_delay.minutes | default(0) | int * 60)
+          + (global_delay.seconds | default(0) | int) %}
+        {{ room_s if room_s > 0 else default_s }}
+
+  - delay:
+      seconds: "{{ wait_seconds | int }}"
+
+  - condition: template
+    value_template: "{{ states(sensor_id) == 'off' }}"
+
+  - action: climate.turn_off
+    target:
+      entity_id: "{{ trv_id }}"
