@@ -5,7 +5,7 @@ blueprint:
   homeassistant:
     min_version: "2024.10.0"
 
-  input:
+ input:
     room_thermostats:
       name: Room Thermostats
       description: Select the thermostats for the individual rooms.
@@ -21,12 +21,22 @@ blueprint:
         entity:
           filter:
             domain: climate
+    update_delay:
+      name: Update Delay
+      description: Time to wait after the last change before updating the boiler.
+      default: 10
+      selector:
+        number:
+          min: 0
+          max: 3600
+          unit_of_measurement: seconds
 
 mode: restart
 
 variables:
   rooms: !input room_thermostats
   central_entity: !input central_thermostat
+  delay_seconds: !input update_delay
 
 trigger:
   - platform: state
@@ -42,14 +52,17 @@ trigger:
     event: start
 
 action:
+  # 1. Wait for the specified delay. 
+  # Because mode is 'restart', any new trigger during this wait resets the timer.
+  - delay:
+      seconds: "{{ delay_seconds }}"
+
+  # 2. Calculate the target after the delay has passed.
   - variables:
       boiler_target: >
-        {# We use a namespace to build a list of active rooms manually #}
         {% set ns = namespace(active=[]) %}
         {% for room in expand(rooms) %}
-          {# Check 1: Is the room currently heating? #}
           {% if is_state_attr(room.entity_id, 'hvac_action', 'heating') %}
-            {# Check 2: Is it unblocked? (Treats 'none', None, or missing as unblocked) #}
             {% if state_attr(room.entity_id, 'heating_blocked_by') in ['none', None] %}
               {% set ns.active = ns.active + [room] %}
             {% endif %}
@@ -62,6 +75,7 @@ action:
           OFF
         {% endif %}
 
+  # 3. Apply the result to the central thermostat.
   - choose:
       - conditions:
           - condition: template
