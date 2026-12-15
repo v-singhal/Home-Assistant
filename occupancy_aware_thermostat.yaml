@@ -4,20 +4,20 @@ blueprint:
     This automation manages up to 10 radiator TRVs based on room occupancy.
     
     HOW IT WORKS:
-    - Shared Settings: The 'Target Temperature', 'Turn-On Delay', and 'Turn-Off Delay' apply to ALL rooms configured below.
-    - Turning On: When a room is occupied, the system waits for the 'Turn-On Delay' to pass. If the room is still occupied after that time, the TRV is set to 'Heat' and the temperature is set to your Target Temperature.
-    - Turning Off: When a room becomes vacant, the system waits for the 'Turn-Off Delay'. If the room remains vacant, the TRV is turned 'Off' to save energy.
+    - Shared Settings: The 'Target Temperature', 'Turn-On Delay', and 'Turn-Off Delay' apply to ALL rooms.
+    - Turning On: When a room is occupied, the system waits for the 'Turn-On Delay'. If still occupied, it sets the TRV to 'Heat' and the target temperature.
+    - Turning Off: When vacant, the system waits for the 'Turn-Off Delay'. If still vacant, the TRV is turned 'Off'.
     
     FIELD RELEVANCE:
     - Target Temperature: The heat level the room will jump to when activated.
-    - Turn-On Delay: Prevents the heat from kicking in for brief entries (e.g., walking through a room to get to another).
-    - Turn-Off Delay: Prevents the heat from flickering off during brief moments of stillness.
-    - Room Pairs: Pair each occupancy sensor with its corresponding radiator. Leave unused pairs empty.
+    - Turn-On Delay: Prevents heat from kicking in for brief entries (e.g., walking through a room).
+    - Turn-Off Delay: Prevents heat from flickering off during brief moments of stillness.
+    - Room Groups: Each group pairs one occupancy sensor with one radiator.
   domain: automation
   input:
+    # --- GLOBAL SETTINGS SECTION ---
     target_temp:
       name: Shared Target Temperature
-      description: The temperature all rooms will be set to when occupancy is confirmed.
       default: 19
       selector:
         number:
@@ -27,140 +27,150 @@ blueprint:
           unit_of_measurement: "°C"
     on_delay:
       name: Shared Turn-On Delay
-      description: Time to wait after occupancy is detected before turning on the heat.
       default: "00:01:00"
       selector:
         duration: {}
     off_delay:
       name: Shared Turn-Off Delay
-      description: Time to wait after occupancy is cleared before turning off the heat.
       default: "00:05:00"
       selector:
         duration: {}
     
-    # Define 10 pairs. 
-    room_1_sensor:
-      name: Room 1 Sensor
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_1_trv:
-      name: Room 1 TRV
-      selector: { entity: { filter: { domain: climate } } }
-    room_2_sensor:
-      name: Room 2 Sensor
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_2_trv:
-      name: Room 2 TRV
-      selector: { entity: { filter: { domain: climate } } }
-    room_3_sensor:
-      name: Room 3 Sensor
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_3_trv:
-      name: Room 3 TRV
-      selector: { entity: { filter: { domain: climate } } }
-    room_4_sensor:
-      name: Room 4 Sensor
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_4_trv:
-      name: Room 4 TRV
-      selector: { entity: { filter: { domain: climate } } }
-    room_5_sensor:
-      name: Room 5 Sensor
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_5_trv:
-      name: Room 5 TRV
-      selector: { entity: { filter: { domain: climate } } }
-    room_6_sensor:
-      name: Room 6 Sensor
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_6_trv:
-      name: Room 6 TRV
-      selector: { entity: { filter: { domain: climate } } }
-    room_7_sensor:
-      name: Room 7 Sensor
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_7_trv:
-      name: Room 7 TRV
-      selector: { entity: { filter: { domain: climate } } }
-    room_8_sensor:
-      name: Room 8 Sensor
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_8_trv:
-      name: Room 8 TRV
-      selector: { entity: { filter: { domain: climate } } }
-    room_9_sensor:
-      name: Room 9 Sensor
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_9_trv:
-      name: Room 9 TRV
-      selector: { entity: { filter: { domain: climate } } }
-    room_10_sensor:
-      name: Room 10 Sensor
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_10_trv:
-      name: Room 10 TRV
-      selector: { entity: { filter: { domain: climate } } }
+    # --- ROOM GROUPS (Creates visual 'cards' in UI) ---
+    room_1:
+      name: Room 1
+      selector:
+        group:
+          - name: Occupancy Sensor
+            selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
+          - name: Radiator TRV
+            selector: { entity: { filter: { domain: climate } } }
+    room_2:
+      name: Room 2
+      selector:
+        group:
+          - name: Occupancy Sensor
+            selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
+          - name: Radiator TRV
+            selector: { entity: { filter: { domain: climate } } }
+    room_3:
+      name: Room 3
+      selector:
+        group:
+          - name: Occupancy Sensor
+            selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
+          - name: Radiator TRV
+            selector: { entity: { filter: { domain: climate } } }
+    room_4:
+      name: Room 4
+      selector:
+        group:
+          - name: Occupancy Sensor
+            selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
+          - name: Radiator TRV
+            selector: { entity: { filter: { domain: climate } } }
+    room_5:
+      name: Room 5
+      selector:
+        group:
+          - name: Occupancy Sensor
+            selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
+          - name: Radiator TRV
+            selector: { entity: { filter: { domain: climate } } }
+    room_6:
+      name: Room 6
+      selector:
+        group:
+          - name: Occupancy Sensor
+            selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
+          - name: Radiator TRV
+            selector: { entity: { filter: { domain: climate } } }
+    room_7:
+      name: Room 7
+      selector:
+        group:
+          - name: Occupancy Sensor
+            selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
+          - name: Radiator TRV
+            selector: { entity: { filter: { domain: climate } } }
+    room_8:
+      name: Room 8
+      selector:
+        group:
+          - name: Occupancy Sensor
+            selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
+          - name: Radiator TRV
+            selector: { entity: { filter: { domain: climate } } }
+    room_9:
+      name: Room 9
+      selector:
+        group:
+          - name: Occupancy Sensor
+            selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
+          - name: Radiator TRV
+            selector: { entity: { filter: { domain: climate } } }
+    room_10:
+      name: Room 10
+      selector:
+        group:
+          - name: Occupancy Sensor
+            selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
+          - name: Radiator TRV
+            selector: { entity: { filter: { domain: climate } } }
 
-mode: parallel # Necessary to manage multiple room timers independently
+mode: parallel
 
 trigger:
   - platform: state
     entity_id: 
-      - !input room_1_sensor
-      - !input room_2_sensor
-      - !input room_3_sensor
-      - !input room_4_sensor
-      - !input room_5_sensor
-      - !input room_6_sensor
-      - !input room_7_sensor
-      - !input room_8_sensor
-      - !input room_9_sensor
-      - !input room_10_sensor
+      - !input room_1.0 # In groups, index 0 is the first item (Sensor)
+      - !input room_2.0
+      - !input room_3.0
+      - !input room_4.0
+      - !input room_5.0
+      - !input room_6.0
+      - !input room_7.0
+      - !input room_8.0
+      - !input room_9.0
+      - !input room_10.0
 
 action:
   - variables:
-      # This maps the triggering sensor to the correct TRV using the inputs
-      target_trv: >
-        {% set mapper = {
-          '!input room_1_sensor': '!input room_1_trv',
-          '!input room_2_sensor': '!input room_2_trv',
-          '!input room_3_sensor': '!input room_3_trv',
-          '!input room_4_sensor': '!input room_4_trv',
-          '!input room_5_sensor': '!input room_5_trv',
-          '!input room_6_sensor': '!input room_6_trv',
-          '!input room_7_sensor': '!input room_7_trv',
-          '!input room_8_sensor': '!input room_8_trv',
-          '!input room_9_sensor': '!input room_9_trv',
-          '!input room_10_sensor': '!input room_10_trv'
-        } %}
-        {# Since !input is processed before the template, we must handle the mapping manually #}
-        {# We use a series of ifs for reliability in blueprints #}
-        {% if trigger.entity_id == states('input_room_1_sensor') %} {{ states('input_room_1_trv') }}
-        {% elif trigger.entity_id == states('input_room_2_sensor') %} {{ states('input_room_2_trv') }}
-        {# ... the template continues for all 10 rooms ... #}
-        {% endif %}
-      # Simplified Mapping for the action block:
+      # Map the sensor (index 0) to the TRV (index 1) for the triggered room
       trv_entity: >
+        {% set mapping = {
+          '!input room_1.0': '!input room_1.1',
+          '!input room_2.0': '!input room_2.1',
+          '!input room_3.0': '!input room_3.1',
+          '!input room_4.0': '!input room_4.1',
+          '!input room_5.0': '!input room_5.1',
+          '!input room_6.0': '!input room_6.1',
+          '!input room_7.0': '!input room_7.1',
+          '!input room_8.0': '!input room_8.1',
+          '!input room_9.0': '!input room_9.1',
+          '!input room_10.0': '!input room_10.1'
+        } %}
+        {# We resolve the inputs to actual entity IDs #}
         {% set sensors = [
-          states('!input room_1_sensor'), states('!input room_2_sensor'), states('!input room_3_sensor'),
-          states('!input room_4_sensor'), states('!input room_5_sensor'), states('!input room_6_sensor'),
-          states('!input room_7_sensor'), states('!input room_8_sensor'), states('!input room_9_sensor'),
-          states('!input room_10_sensor') ] %}
+          states('!input room_1.0'), states('!input room_2.0'), states('!input room_3.0'),
+          states('!input room_4.0'), states('!input room_5.0'), states('!input room_6.0'),
+          states('!input room_7.0'), states('!input room_8.0'), states('!input room_9.0'),
+          states('!input room_10.0') ] %}
         {% set trvs = [
-          states('!input room_1_trv'), states('!input room_2_trv'), states('!input room_3_trv'),
-          states('!input room_4_trv'), states('!input room_5_trv'), states('!input room_6_trv'),
-          states('!input room_7_trv'), states('!input room_8_trv'), states('!input room_9_trv'),
-          states('!input room_10_trv') ] %}
+          states('!input room_1.1'), states('!input room_2.1'), states('!input room_3.1'),
+          states('!input room_4.1'), states('!input room_5.1'), states('!input room_6.1'),
+          states('!input room_7.1'), states('!input room_8.1'), states('!input room_9.1'),
+          states('!input room_10.1') ] %}
         {{ trvs[sensors.index(trigger.entity_id)] if trigger.entity_id in sensors else none }}
 
   - choose:
-      # LOGIC: OCCUPIED
       - conditions:
           - condition: state
             entity_id: "{{ trigger.entity_id }}"
             state: "on"
         sequence:
           - delay: !input on_delay
-          - condition: state # Verify room is STILL occupied after delay
+          - condition: state
             entity_id: "{{ trigger.entity_id }}"
             state: "on"
           - service: climate.set_hvac_mode
@@ -174,14 +184,13 @@ action:
             data:
               temperature: !input target_temp
 
-      # LOGIC: VACANT
       - conditions:
           - condition: state
             entity_id: "{{ trigger.entity_id }}"
             state: "off"
         sequence:
           - delay: !input off_delay
-          - condition: state # Verify room is STILL vacant after delay
+          - condition: state
             entity_id: "{{ trigger.entity_id }}"
             state: "off"
           - service: climate.set_hvac_mode
