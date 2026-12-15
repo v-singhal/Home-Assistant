@@ -1,272 +1,43 @@
 blueprint:
   name: "🤖🥶 [Thermostat] Room Radiator - Occupancy Control"
-  description: Turns a room's radiator TRV off when its occupancy sensor has been clear for the turn-off delay. Room 1 is required. Rooms 2 to 10 are optional.
+  description: Turns a radiator TRV off after its occupancy sensor has stayed off for the delay.
   domain: automation
   input:
-    global_timing:
-      name: Global | Timing
-      collapsed: false
-      input:
-        turn_off_delay:
-          name: Global | Turn-off delay
-          default:
-            hours: 0
-            minutes: 10
-            seconds: 0
-          selector:
-            duration: {}
+    occupancy_sensor:
+      name: Occupancy sensor
+      selector:
+        entity:
+          domain: binary_sensor
+          device_class: occupancy
+    trv:
+      name: TRV
+      selector:
+        entity:
+          domain: climate
+    off_delay:
+      name: Turn-off delay
+      default:
+        hours: 0
+        minutes: 10
+        seconds: 0
+      selector:
+        duration: {}
 
-    room_1:
-      name: Room 1
-      collapsed: false
-      input:
-        room_1_sensor:
-          name: Room 1 | Occupancy sensor
-          selector:
-            entity:
-              domain: binary_sensor
-              device_class: occupancy
-        room_1_trv:
-          name: Room 1 | TRV
-          selector:
-            entity:
-              domain: climate
-
-    room_2:
-      name: Room 2
-      collapsed: true
-      input:
-        room_2_sensors:
-          name: Room 2 | Occupancy sensor
-          default: []
-          selector:
-            entity:
-              domain: binary_sensor
-              device_class: occupancy
-              multiple: true
-        room_2_trvs:
-          name: Room 2 | TRV
-          default: []
-          selector:
-            entity:
-              domain: climate
-              multiple: true
-
-    room_3:
-      name: Room 3
-      collapsed: true
-      input:
-        room_3_sensors:
-          name: Room 3 | Occupancy sensor
-          default: []
-          selector:
-            entity:
-              domain: binary_sensor
-              device_class: occupancy
-              multiple: true
-        room_3_trvs:
-          name: Room 3 | TRV
-          default: []
-          selector:
-            entity:
-              domain: climate
-              multiple: true
-
-    room_4:
-      name: Room 4
-      collapsed: true
-      input:
-        room_4_sensors:
-          name: Room 4 | Occupancy sensor
-          default: []
-          selector:
-            entity:
-              domain: binary_sensor
-              device_class: occupancy
-              multiple: true
-        room_4_trvs:
-          name: Room 4 | TRV
-          default: []
-          selector:
-            entity:
-              domain: climate
-              multiple: true
-
-    room_5:
-      name: Room 5
-      collapsed: true
-      input:
-        room_5_sensors:
-          name: Room 5 | Occupancy sensor
-          default: []
-          selector:
-            entity:
-              domain: binary_sensor
-              device_class: occupancy
-              multiple: true
-        room_5_trvs:
-          name: Room 5 | TRV
-          default: []
-          selector:
-            entity:
-              domain: climate
-              multiple: true
-
-    room_6:
-      name: Room 6
-      collapsed: true
-      input:
-        room_6_sensors:
-          name: Room 6 | Occupancy sensor
-          default: []
-          selector:
-            entity:
-              domain: binary_sensor
-              device_class: occupancy
-              multiple: true
-        room_6_trvs:
-          name: Room 6 | TRV
-          default: []
-          selector:
-            entity:
-              domain: climate
-              multiple: true
-
-    room_7:
-      name: Room 7
-      collapsed: true
-      input:
-        room_7_sensors:
-          name: Room 7 | Occupancy sensor
-          default: []
-          selector:
-            entity:
-              domain: binary_sensor
-              device_class: occupancy
-              multiple: true
-        room_7_trvs:
-          name: Room 7 | TRV
-          default: []
-          selector:
-            entity:
-              domain: climate
-              multiple: true
-
-    room_8:
-      name: Room 8
-      collapsed: true
-      input:
-        room_8_sensors:
-          name: Room 8 | Occupancy sensor
-          default: []
-          selector:
-            entity:
-              domain: binary_sensor
-              device_class: occupancy
-              multiple: true
-        room_8_trvs:
-          name: Room 8 | TRV
-          default: []
-          selector:
-            entity:
-              domain: climate
-              multiple: true
-
-    room_9:
-      name: Room 9
-      collapsed: true
-      input:
-        room_9_sensors:
-          name: Room 9 | Occupancy sensor
-          default: []
-          selector:
-            entity:
-              domain: binary_sensor
-              device_class: occupancy
-              multiple: true
-        room_9_trvs:
-          name: Room 9 | TRV
-          default: []
-          selector:
-            entity:
-              domain: climate
-              multiple: true
-
-    room_10:
-      name: Room 10
-      collapsed: true
-      input:
-        room_10_sensors:
-          name: Room 10 | Occupancy sensor
-          default: []
-          selector:
-            entity:
-              domain: binary_sensor
-              device_class: occupancy
-              multiple: true
-        room_10_trvs:
-          name: Room 10 | TRV
-          default: []
-          selector:
-            entity:
-              domain: climate
-              multiple: true
-
-mode: parallel
-max: 20
+mode: restart
 
 trigger:
   - trigger: state
+    entity_id: !input occupancy_sensor
     to: "off"
 
 action:
-  - variables:
-      room_sensors:
-        - [!input room_1_sensor]
-        - !input room_2_sensors
-        - !input room_3_sensors
-        - !input room_4_sensors
-        - !input room_5_sensors
-        - !input room_6_sensors
-        - !input room_7_sensors
-        - !input room_8_sensors
-        - !input room_9_sensors
-        - !input room_10_sensors
-      room_trvs:
-        - [!input room_1_trv]
-        - !input room_2_trvs
-        - !input room_3_trvs
-        - !input room_4_trvs
-        - !input room_5_trvs
-        - !input room_6_trvs
-        - !input room_7_trvs
-        - !input room_8_trvs
-        - !input room_9_trvs
-        - !input room_10_trvs
-
-  - variables:
-      current_room: >-
-        {% set ns = namespace(idx=-1) %}
-        {% for s in room_sensors %}
-          {% if ns.idx == -1 and room_trvs[loop.index0] | length > 0 and trigger.entity_id in s %}
-            {% set ns.idx = loop.index0 %}
-          {% endif %}
-        {% endfor %}
-        {{ ns.idx }}
-
-  - condition: template
-    value_template: "{{ current_room | int(-1) >= 0 }}"
-
-  - variables:
-      current_trv: "{{ room_trvs[current_room | int] | first }}"
-
-  - delay: !input turn_off_delay
-
-  - condition: template
-    value_template: "{{ is_state(trigger.entity_id, 'off') }}"
-
+  - delay: !input off_delay
+  - condition: state
+    entity_id: !input occupancy_sensor
+    state: "off"
   - action: climate.set_hvac_mode
     target:
-      entity_id: "{{ current_trv }}"
+      entity_id: !input trv
     data:
       hvac_mode: "off"
+
