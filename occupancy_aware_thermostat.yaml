@@ -24,7 +24,6 @@ blueprint:
     Rooms 2 to 10 are optional. Leave a room's sensor or TRV blank to skip it.
     Each room needs both a sensor and a TRV to be active.
   domain: automation
-  min_version: 2024.6.0
   input:
     global_timing:
       name: "Global | Timing"
