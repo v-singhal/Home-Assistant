@@ -1,5 +1,5 @@
 blueprint:
-  name: "🤖 Radiator TRVs — occupancy shutoff"
+  name: "🤖 [Thermostat] Room Radiator - Occupancy Control"
   description: >
     Turn off each selected radiator climate entity after its matching
     occupancy sensor clears. Pair entities by selection order.
