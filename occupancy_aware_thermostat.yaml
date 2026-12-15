@@ -1,20 +1,12 @@
 blueprint:
-  name: "🤖🥶 [Thermostat] Room Radiator - Occupancy Control"
-  description: Heats each room's TRV when its occupancy sensor is on, and turns it off when the sensor is off.
+  name: Radiator TRV occupancy turn-off (10 rooms)
+  description: Turns a room's radiator TRV off when its occupancy sensor has been clear for the turn-off delay. Room 1 is required. Rooms 2 to 10 are optional.
   domain: automation
   input:
     global_timing:
       name: Global | Timing
       collapsed: false
       input:
-        turn_on_delay:
-          name: Global | Turn-on delay
-          default:
-            hours: 0
-            minutes: 2
-            seconds: 0
-          selector:
-            duration: {}
         turn_off_delay:
           name: Global | Turn-off delay
           default:
@@ -39,16 +31,6 @@ blueprint:
           selector:
             entity:
               domain: climate
-        room_1_temperature:
-          name: Room 1 | Target temperature
-          default: 20
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 0.5
-              unit_of_measurement: °C
-              mode: box
 
     room_2:
       name: Room 2
@@ -69,16 +51,6 @@ blueprint:
             entity:
               domain: climate
               multiple: true
-        room_2_temperature:
-          name: Room 2 | Target temperature
-          default: 20
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 0.5
-              unit_of_measurement: °C
-              mode: box
 
     room_3:
       name: Room 3
@@ -99,16 +71,6 @@ blueprint:
             entity:
               domain: climate
               multiple: true
-        room_3_temperature:
-          name: Room 3 | Target temperature
-          default: 20
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 0.5
-              unit_of_measurement: °C
-              mode: box
 
     room_4:
       name: Room 4
@@ -129,16 +91,6 @@ blueprint:
             entity:
               domain: climate
               multiple: true
-        room_4_temperature:
-          name: Room 4 | Target temperature
-          default: 20
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 0.5
-              unit_of_measurement: °C
-              mode: box
 
     room_5:
       name: Room 5
@@ -159,16 +111,6 @@ blueprint:
             entity:
               domain: climate
               multiple: true
-        room_5_temperature:
-          name: Room 5 | Target temperature
-          default: 20
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 0.5
-              unit_of_measurement: °C
-              mode: box
 
     room_6:
       name: Room 6
@@ -189,16 +131,6 @@ blueprint:
             entity:
               domain: climate
               multiple: true
-        room_6_temperature:
-          name: Room 6 | Target temperature
-          default: 20
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 0.5
-              unit_of_measurement: °C
-              mode: box
 
     room_7:
       name: Room 7
@@ -219,16 +151,6 @@ blueprint:
             entity:
               domain: climate
               multiple: true
-        room_7_temperature:
-          name: Room 7 | Target temperature
-          default: 20
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 0.5
-              unit_of_measurement: °C
-              mode: box
 
     room_8:
       name: Room 8
@@ -249,16 +171,6 @@ blueprint:
             entity:
               domain: climate
               multiple: true
-        room_8_temperature:
-          name: Room 8 | Target temperature
-          default: 20
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 0.5
-              unit_of_measurement: °C
-              mode: box
 
     room_9:
       name: Room 9
@@ -279,16 +191,6 @@ blueprint:
             entity:
               domain: climate
               multiple: true
-        room_9_temperature:
-          name: Room 9 | Target temperature
-          default: 20
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 0.5
-              unit_of_measurement: °C
-              mode: box
 
     room_10:
       name: Room 10
@@ -309,23 +211,11 @@ blueprint:
             entity:
               domain: climate
               multiple: true
-        room_10_temperature:
-          name: Room 10 | Target temperature
-          default: 20
-          selector:
-            number:
-              min: 5
-              max: 30
-              step: 0.5
-              unit_of_measurement: °C
-              mode: box
 
 mode: parallel
 max: 20
 
 trigger:
-  - trigger: state
-    to: "on"
   - trigger: state
     to: "off"
 
@@ -353,17 +243,6 @@ action:
         - !input room_8_trvs
         - !input room_9_trvs
         - !input room_10_trvs
-      room_targets:
-        - !input room_1_temperature
-        - !input room_2_temperature
-        - !input room_3_temperature
-        - !input room_4_temperature
-        - !input room_5_temperature
-        - !input room_6_temperature
-        - !input room_7_temperature
-        - !input room_8_temperature
-        - !input room_9_temperature
-        - !input room_10_temperature
 
   - variables:
       current_room: >-
@@ -380,32 +259,14 @@ action:
 
   - variables:
       current_trv: "{{ room_trvs[current_room | int] | first }}"
-      current_target: "{{ room_targets[current_room | int] }}"
 
-  - choose:
-      - conditions:
-          - condition: template
-            value_template: "{{ trigger.to_state.state == 'on' }}"
-        sequence:
-          - delay: !input turn_on_delay
-          - condition: template
-            value_template: "{{ is_state(trigger.entity_id, 'on') }}"
-          - action: climate.set_hvac_mode
-            target:
-              entity_id: "{{ current_trv }}"
-            data:
-              hvac_mode: heat
-          - action: climate.set_temperature
-            target:
-              entity_id: "{{ current_trv }}"
-            data:
-              temperature: "{{ current_target }}"
-    default:
-      - delay: !input turn_off_delay
-      - condition: template
-        value_template: "{{ is_state(trigger.entity_id, 'off') }}"
-      - action: climate.set_hvac_mode
-        target:
-          entity_id: "{{ current_trv }}"
-        data:
-          hvac_mode: "off"
+  - delay: !input turn_off_delay
+
+  - condition: template
+    value_template: "{{ is_state(trigger.entity_id, 'off') }}"
+
+  - action: climate.set_hvac_mode
+    target:
+      entity_id: "{{ current_trv }}"
+    data:
+      hvac_mode: "off"
