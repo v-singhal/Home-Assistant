@@ -7,18 +7,30 @@ blueprint:
     required. Rooms 2 to 10 are optional and only run when both a sensor and a TRV are set.
   domain: automation
   input:
-    turn_on_delay:
-      hours: 0
-      minutes: 2
-      seconds: 0
-      name: Global | Turn-on delay
-      description: How long a room must stay occupied before heating starts.
-      description: How long a room must stay vacant before heating stops.
-    turn_off_delay:
-      hours: 0
-      minutes: 10
-      seconds: 0
-      name: Global | Turn-off delay
+    global_timing:
+      name: Global | Timing
+      icon: mdi:timer-outline
+      collapsed: false
+      input:
+        turn_on_delay:
+          name: Global | Turn-on delay
+          description: How long a room must stay occupied before heating starts.
+          default:
+            hours: 0
+            minutes: 2
+            seconds: 0
+          selector:
+            duration: {}
+        turn_off_delay:
+          name: Global | Turn-off delay
+          description: How long a room must stay vacant before heating stops.
+          default:
+            hours: 0
+            minutes: 10
+            seconds: 0
+          selector:
+            duration: {}
+
     room_1:
       name: Room 1
       icon: mdi:numeric-1-circle
