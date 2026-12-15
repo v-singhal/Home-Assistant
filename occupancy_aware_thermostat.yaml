@@ -14,6 +14,8 @@ blueprint:
     - Turn-Off Delay: Prevents heat from flickering off during brief stillness.
     - Room Groups: Pair a sensor, a TRV, and a desired temperature for each room.
   domain: automation
+  homeassistant:
+    min_version: "2024.10.0"
   input:
     # --- GLOBAL DELAYS ---
     on_delay:
