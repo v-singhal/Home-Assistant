@@ -1,5 +1,5 @@
 blueprint:
-  name: Radiator TRV occupancy turn-off (10 rooms)
+  name: "🤖🥶 [Thermostat] Room Radiator - Occupancy Control"
   description: Turns a room's radiator TRV off when its occupancy sensor has been clear for the turn-off delay. Room 1 is required. Rooms 2 to 10 are optional.
   domain: automation
   input:
