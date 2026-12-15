@@ -4,8 +4,7 @@ blueprint:
   domain: automation
   homeassistant:
     min_version: "2024.10.0"
-
- input:
+  input:
     room_thermostats:
       name: Room Thermostats
       description: Select the thermostats for the individual rooms.
@@ -53,7 +52,6 @@ trigger:
 
 action:
   # 1. Wait for the specified delay. 
-  # Because mode is 'restart', any new trigger during this wait resets the timer.
   - delay:
       seconds: "{{ delay_seconds }}"
 
@@ -101,4 +99,3 @@ action:
               entity_id: "{{ central_entity }}"
             data:
               hvac_mode: "off"
-
