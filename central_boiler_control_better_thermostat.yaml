@@ -1,5 +1,5 @@
 blueprint:
-  name: 🤖 [Better Thermostat] Central Boiler Control
+  name: "🤖 [Better Thermostat] Central Boiler Control"
   description: Controls a central thermostat based on whether any room is heating and unblocked.
   domain: automation
   homeassistant:
@@ -51,11 +51,9 @@ trigger:
     event: start
 
 action:
-  # 1. Wait for the specified delay. 
   - delay:
       seconds: "{{ delay_seconds }}"
 
-  # 2. Calculate the target after the delay has passed.
   - variables:
       boiler_target: >
         {% set ns = namespace(active=[]) %}
@@ -73,7 +71,6 @@ action:
           OFF
         {% endif %}
 
-  # 3. Apply the result to the central thermostat.
   - choose:
       - conditions:
           - condition: template
