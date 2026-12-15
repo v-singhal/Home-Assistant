@@ -1,138 +1,400 @@
 blueprint:
   name: "🤖🥶 [Thermostat] Room Radiator - Occupancy Control"
-  description: |
-    This automation manages up to 10 radiator TRVs based on room occupancy using parallel data mapping.
-    
-    HOW IT WORKS:
-    - Global Delays: 'Turn-On' and 'Turn-Off' delays apply to all rooms.
-    - Room-Specific Temp: Each room has its own Target Temperature.
-    - Logic: The automation treats the inputs as grouped sets. When a sensor triggers, it identifies which "set" it belongs to and applies the corresponding TRV and Temperature.
-    
-    FIELD RELEVANCE:
-    - Turn-On Delay: Prevents heat from kicking in for brief entries.
-    - Turn-Off Delay: Prevents heat from flickering off during brief stillness.
-    - Room Configuration: Pair the Sensor, TRV, and Temp for each room. Leave unused rooms blank.
+  description: >-
+    Controls up to 10 smart radiator TRVs (climate entities) using occupancy sensors.
+
+    HOW IT WORKS
+    When a room's occupancy sensor turns ON, the automation waits for the shared
+    turn-on delay, confirms the sensor is still ON, sets the TRV to heat, and then
+    sets that room's target temperature.
+    When a sensor turns OFF, the automation waits for the shared turn-off delay,
+    confirms the room is still empty, and sets the TRV to off.
+    Each room runs its own timer (automation mode is parallel), so rooms do not
+    block each other.
+
+    FIELDS
+    Global | Turn-on delay: how long a room must stay occupied before heating starts.
+    Filters out brief motion.
+    Global | Turn-off delay: how long a room must stay empty before the TRV is switched off.
+    Prevents heating from cutting out while someone is sitting still.
+    Room X | Occupancy sensor: a binary_sensor with device class occupancy.
+    Room X | Radiator TRV: a climate entity for that room's radiator valve.
+    Room X | Target temperature: the setpoint used when the room is occupied.
+
+    Rooms 2 to 10 are optional. Leave a room's sensor or TRV blank to skip it.
+    Each room needs both a sensor and a TRV to be active.
   domain: automation
+  min_version: 2024.6.0
   input:
-    # --- GLOBAL DELAYS ---
-    on_delay:
-      name: Shared Turn-On Delay
-      default: "00:01:00"
-      selector:
-        duration: {}
-    off_delay:
-      name: Shared Turn-Off Delay
-      default: "00:05:00"
-      selector:
-        duration: {}
-    
-    # --- ROOM SETS (Using a consistent naming convention for UI organization) ---
-    # Room 1
-    room_1_sensor:
-      name: "Room 1 | Occupancy Sensor"
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_1_trv:
-      name: "Room 1 | Radiator TRV"
-      selector: { entity: { filter: { domain: climate } } }
-    room_1_temp:
-      name: "Room 1 | Target Temperature"
-      selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
-    # Room 2
-    room_2_sensor:
-      name: "Room 2 | Occupancy Sensor"
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_2_trv:
-      name: "Room 2 | Radiator TRV"
-      selector: { entity: { filter: { domain: climate } } }
-    room_2_temp:
-      name: "Room 2 | Target Temperature"
-      selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
-    # Room 3
-    room_3_sensor:
-      name: "Room 3 | Occupancy Sensor"
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_3_trv:
-      name: "Room 3 | Radiator TRV"
-      selector: { entity: { filter: { domain: climate } } }
-    room_3_temp:
-      name: "Room 3 | Target Temperature"
-      selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
-    # Room 4
-    room_4_sensor:
-      name: "Room 4 | Occupancy Sensor"
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_4_trv:
-      name: "Room 4 | Radiator TRV"
-      selector: { entity: { filter: { domain: climate } } }
-    room_4_temp:
-      name: "Room 4 | Target Temperature"
-      selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
-    # Room 5
-    room_5_sensor:
-      name: "Room 5 | Occupancy Sensor"
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_5_trv:
-      name: "Room 5 | Radiator TRV"
-      selector: { entity: { filter: { domain: climate } } }
-    room_5_temp:
-      name: "Room 5 | Target Temperature"
-      selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
-    # Room 6
-    room_6_sensor:
-      name: "Room 6 | Occupancy Sensor"
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_6_trv:
-      name: "Room 6 | Radiator TRV"
-      selector: { entity: { filter: { domain: climate } } }
-    room_6_temp:
-      name: "Room 6 | Target Temperature"
-      selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
-    # Room 7
-    room_7_sensor:
-      name: "Room 7 | Occupancy Sensor"
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_7_trv:
-      name: "Room 7 | Radiator TRV"
-      selector: { entity: { filter: { domain: climate } } }
-    room_7_temp:
-      name: "Room 7 | Target Temperature"
-      selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
-    # Room 8
-    room_8_sensor:
-      name: "Room 8 | Occupancy Sensor"
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_8_trv:
-      name: "Room 8 | Radiator TRV"
-      selector: { entity: { filter: { domain: climate } } }
-    room_8_temp:
-      name: "Room 8 | Target Temperature"
-      selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
-    # Room 9
-    room_9_sensor:
-      name: "Room 9 | Occupancy Sensor"
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_9_trv:
-      name: "Room 9 | Radiator TRV"
-      selector: { entity: { filter: { domain: climate } } }
-    room_9_temp:
-      name: "Room 9 | Target Temperature"
-      selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
-    # Room 10
-    room_10_sensor:
-      name: "Room 10 | Occupancy Sensor"
-      selector: { entity: { filter: { domain: binary_sensor, device_class: occupancy } } }
-    room_10_trv:
-      name: "Room 10 | Radiator TRV"
-      selector: { entity: { filter: { domain: climate } } }
-    room_10_temp:
-      name: "Room 10 | Target Temperature"
-      selector: { number: { min: 10, max: 30, step: 0.5, unit_of_measurement: "°C" } }
+    global_timing:
+      name: "Global | Timing"
+      icon: mdi:timer-cog-outline
+      collapsed: false
+      input:
+        global_turn_on_delay:
+          name: "Global | Turn-on delay"
+          description: "Time a room must stay occupied before heating starts."
+          default: "00:02:00"
+          selector:
+            duration:
+        global_turn_off_delay:
+          name: "Global | Turn-off delay"
+          description: "Time a room must stay empty before its TRV is turned off."
+          default: "00:10:00"
+          selector:
+            duration:
+    room_1:
+      name: "Room 1"
+      icon: mdi:numeric-1-circle-outline
+      collapsed: false
+      input:
+        room_1_sensor:
+          name: "Room 1 | Occupancy sensor"
+          description: "Occupancy binary sensor for room 1."
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class: occupancy
+        room_1_trv:
+          name: "Room 1 | Radiator TRV"
+          description: "Climate entity controlling room 1's radiator."
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        room_1_temp:
+          name: "Room 1 | Target temperature (°C)"
+          description: "Setpoint used when room 1 is occupied."
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+    room_2:
+      name: "Room 2"
+      icon: mdi:numeric-2-circle-outline
+      collapsed: true
+      input:
+        room_2_sensor:
+          name: "Room 2 | Occupancy sensor"
+          description: "Occupancy binary sensor for room 2. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class: occupancy
+        room_2_trv:
+          name: "Room 2 | Radiator TRV"
+          description: "Climate entity controlling room 2's radiator. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        room_2_temp:
+          name: "Room 2 | Target temperature (°C)"
+          description: "Setpoint used when room 2 is occupied."
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+    room_3:
+      name: "Room 3"
+      icon: mdi:numeric-3-circle-outline
+      collapsed: true
+      input:
+        room_3_sensor:
+          name: "Room 3 | Occupancy sensor"
+          description: "Occupancy binary sensor for room 3. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class: occupancy
+        room_3_trv:
+          name: "Room 3 | Radiator TRV"
+          description: "Climate entity controlling room 3's radiator. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        room_3_temp:
+          name: "Room 3 | Target temperature (°C)"
+          description: "Setpoint used when room 3 is occupied."
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+    room_4:
+      name: "Room 4"
+      icon: mdi:numeric-4-circle-outline
+      collapsed: true
+      input:
+        room_4_sensor:
+          name: "Room 4 | Occupancy sensor"
+          description: "Occupancy binary sensor for room 4. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class: occupancy
+        room_4_trv:
+          name: "Room 4 | Radiator TRV"
+          description: "Climate entity controlling room 4's radiator. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        room_4_temp:
+          name: "Room 4 | Target temperature (°C)"
+          description: "Setpoint used when room 4 is occupied."
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+    room_5:
+      name: "Room 5"
+      icon: mdi:numeric-5-circle-outline
+      collapsed: true
+      input:
+        room_5_sensor:
+          name: "Room 5 | Occupancy sensor"
+          description: "Occupancy binary sensor for room 5. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class: occupancy
+        room_5_trv:
+          name: "Room 5 | Radiator TRV"
+          description: "Climate entity controlling room 5's radiator. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        room_5_temp:
+          name: "Room 5 | Target temperature (°C)"
+          description: "Setpoint used when room 5 is occupied."
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+    room_6:
+      name: "Room 6"
+      icon: mdi:numeric-6-circle-outline
+      collapsed: true
+      input:
+        room_6_sensor:
+          name: "Room 6 | Occupancy sensor"
+          description: "Occupancy binary sensor for room 6. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class: occupancy
+        room_6_trv:
+          name: "Room 6 | Radiator TRV"
+          description: "Climate entity controlling room 6's radiator. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        room_6_temp:
+          name: "Room 6 | Target temperature (°C)"
+          description: "Setpoint used when room 6 is occupied."
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+    room_7:
+      name: "Room 7"
+      icon: mdi:numeric-7-circle-outline
+      collapsed: true
+      input:
+        room_7_sensor:
+          name: "Room 7 | Occupancy sensor"
+          description: "Occupancy binary sensor for room 7. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class: occupancy
+        room_7_trv:
+          name: "Room 7 | Radiator TRV"
+          description: "Climate entity controlling room 7's radiator. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        room_7_temp:
+          name: "Room 7 | Target temperature (°C)"
+          description: "Setpoint used when room 7 is occupied."
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+    room_8:
+      name: "Room 8"
+      icon: mdi:numeric-8-circle-outline
+      collapsed: true
+      input:
+        room_8_sensor:
+          name: "Room 8 | Occupancy sensor"
+          description: "Occupancy binary sensor for room 8. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class: occupancy
+        room_8_trv:
+          name: "Room 8 | Radiator TRV"
+          description: "Climate entity controlling room 8's radiator. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        room_8_temp:
+          name: "Room 8 | Target temperature (°C)"
+          description: "Setpoint used when room 8 is occupied."
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+    room_9:
+      name: "Room 9"
+      icon: mdi:numeric-9-circle-outline
+      collapsed: true
+      input:
+        room_9_sensor:
+          name: "Room 9 | Occupancy sensor"
+          description: "Occupancy binary sensor for room 9. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class: occupancy
+        room_9_trv:
+          name: "Room 9 | Radiator TRV"
+          description: "Climate entity controlling room 9's radiator. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        room_9_temp:
+          name: "Room 9 | Target temperature (°C)"
+          description: "Setpoint used when room 9 is occupied."
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
+    room_10:
+      name: "Room 10"
+      icon: mdi:numeric-10-circle-outline
+      collapsed: true
+      input:
+        room_10_sensor:
+          name: "Room 10 | Occupancy sensor"
+          description: "Occupancy binary sensor for room 10. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: binary_sensor
+                  device_class: occupancy
+        room_10_trv:
+          name: "Room 10 | Radiator TRV"
+          description: "Climate entity controlling room 10's radiator. Leave blank to skip."
+          default: ""
+          selector:
+            entity:
+              filter:
+                - domain: climate
+        room_10_temp:
+          name: "Room 10 | Target temperature (°C)"
+          description: "Setpoint used when room 10 is occupied."
+          default: 20
+          selector:
+            number:
+              min: 5
+              max: 30
+              step: 0.5
+              unit_of_measurement: "°C"
+              mode: slider
 
 mode: parallel
+max: 20
+max_exceeded: silent
 
 trigger:
   - platform: state
-    entity_id: 
+    id: turn_on
+    to: "on"
+    entity_id:
+      - !input room_1_sensor
+      - !input room_2_sensor
+      - !input room_3_sensor
+      - !input room_4_sensor
+      - !input room_5_sensor
+      - !input room_6_sensor
+      - !input room_7_sensor
+      - !input room_8_sensor
+      - !input room_9_sensor
+      - !input room_10_sensor
+  - platform: state
+    id: turn_off
+    to: "off"
+    entity_id:
       - !input room_1_sensor
       - !input room_2_sensor
       - !input room_3_sensor
@@ -144,83 +406,92 @@ trigger:
       - !input room_9_sensor
       - !input room_10_sensor
 
+variables:
+  r1_sensor: !input room_1_sensor
+  r1_trv: !input room_1_trv
+  r1_temp: !input room_1_temp
+  r2_sensor: !input room_2_sensor
+  r2_trv: !input room_2_trv
+  r2_temp: !input room_2_temp
+  r3_sensor: !input room_3_sensor
+  r3_trv: !input room_3_trv
+  r3_temp: !input room_3_temp
+  r4_sensor: !input room_4_sensor
+  r4_trv: !input room_4_trv
+  r4_temp: !input room_4_temp
+  r5_sensor: !input room_5_sensor
+  r5_trv: !input room_5_trv
+  r5_temp: !input room_5_temp
+  r6_sensor: !input room_6_sensor
+  r6_trv: !input room_6_trv
+  r6_temp: !input room_6_temp
+  r7_sensor: !input room_7_sensor
+  r7_trv: !input room_7_trv
+  r7_temp: !input room_7_temp
+  r8_sensor: !input room_8_sensor
+  r8_trv: !input room_8_trv
+  r8_temp: !input room_8_temp
+  r9_sensor: !input room_9_sensor
+  r9_trv: !input room_9_trv
+  r9_temp: !input room_9_temp
+  r10_sensor: !input room_10_sensor
+  r10_trv: !input room_10_trv
+  r10_temp: !input room_10_temp
+  # Build one record per room, dropping rooms without both a sensor and a TRV.
+  # Filtering whole records keeps the index alignment intact.
+  rooms: >-
+    {{ [
+      {'sensor': r1_sensor, 'trv': r1_trv, 'temp': r1_temp},
+      {'sensor': r2_sensor, 'trv': r2_trv, 'temp': r2_temp},
+      {'sensor': r3_sensor, 'trv': r3_trv, 'temp': r3_temp},
+      {'sensor': r4_sensor, 'trv': r4_trv, 'temp': r4_temp},
+      {'sensor': r5_sensor, 'trv': r5_trv, 'temp': r5_temp},
+      {'sensor': r6_sensor, 'trv': r6_trv, 'temp': r6_temp},
+      {'sensor': r7_sensor, 'trv': r7_trv, 'temp': r7_temp},
+      {'sensor': r8_sensor, 'trv': r8_trv, 'temp': r8_temp},
+      {'sensor': r9_sensor, 'trv': r9_trv, 'temp': r9_temp},
+      {'sensor': r10_sensor, 'trv': r10_trv, 'temp': r10_temp}
+    ] | selectattr('sensor') | selectattr('trv') | list }}
+  # Parallel arrays: the same index refers to the same room in all three lists.
+  sensors: "{{ rooms | map(attribute='sensor') | list }}"
+  trvs: "{{ rooms | map(attribute='trv') | list }}"
+  temps: "{{ rooms | map(attribute='temp') | list }}"
+
 action:
   - variables:
-      # Logic Grouping: We create three lists. The index of the sensor in 'sensors' 
-      # corresponds to the TRV and Temp at the same index in the other lists.
-      sensors:
-        - !input room_1_sensor
-        - !input room_2_sensor
-        - !input room_3_sensor
-        - !input room_4_sensor
-        - !input room_5_sensor
-        - !input room_6_sensor
-        - !input room_7_sensor
-        - !input room_8_sensor
-        - !input room_9_sensor
-        - !input room_10_sensor
-      trvs:
-        - !input room_1_trv
-        - !input room_2_trv
-        - !input room_3_trv
-        - !input room_4_trv
-        - !input room_5_trv
-        - !input room_6_trv
-        - !input room_7_trv
-        - !input room_8_trv
-        - !input room_9_trv
-        - !input room_10_trv
-      temps:
-        - !input room_1_temp
-        - !input room_2_temp
-        - !input room_3_temp
-        - !input room_4_temp
-        - !input room_5_temp
-        - !input room_6_temp
-        - !input room_7_temp
-        - !input room_8_temp
-        - !input room_9_temp
-        - !input room_10_temp
-      
-      # Find the index of the triggered sensor and retrieve the grouped TRV/Temp
-      room_index: "{{ sensors.index(trigger.entity_id) if trigger.entity_id in sensors else none }}"
-      trv_entity: "{{ trvs[room_index] if room_index is not none else none }}"
-      target_temp: "{{ temps[room_index] if room_index is not none else none }}"
-
+      idx: "{{ sensors.index(trigger.entity_id) if trigger.entity_id in sensors else -1 }}"
+  - condition: template
+    value_template: "{{ idx >= 0 }}"
   - choose:
-      # OCCUPIED LOGIC
       - conditions:
-          - condition: state
-            entity_id: "{{ trigger.entity_id }}"
-            state: "on"
+          - condition: trigger
+            id: turn_on
         sequence:
-          - delay: !input on_delay
+          - delay: !input global_turn_on_delay
           - condition: state
             entity_id: "{{ trigger.entity_id }}"
             state: "on"
-          - service: climate.set_hvac_mode
+          - action: climate.set_hvac_mode
             target:
-              entity_id: "{{ trv_entity }}"
+              entity_id: "{{ trvs[idx] }}"
             data:
               hvac_mode: heat
-          - service: climate.set_temperature
+          - action: climate.set_temperature
             target:
-              entity_id: "{{ trv_entity }}"
+              entity_id: "{{ trvs[idx] }}"
             data:
-              temperature: "{{ target_temp }}"
-
-      # VACANT LOGIC
+              temperature: "{{ temps[idx] }}"
       - conditions:
-          - condition: state
-            entity_id: "{{ trigger.entity_id }}"
-            state: "off"
+          - condition: trigger
+            id: turn_off
         sequence:
-          - delay: !input off_delay
+          - delay: !input global_turn_off_delay
           - condition: state
             entity_id: "{{ trigger.entity_id }}"
             state: "off"
-          - service: climate.set_hvac_mode
+          - action: climate.set_hvac_mode
             target:
-              entity_id: "{{ trv_entity }}"
+              entity_id: "{{ trvs[idx] }}"
             data:
               hvac_mode: "off"
+
